@@ -9,4 +9,9 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreLockedMode>true</RestoreLockedMode>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Microsoft.NET.Sdk.Web copies wwwroot on publish, not on plain build;
+         this slice is run straight from the build output, not published. -->
+    <Content Update="wwwroot/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

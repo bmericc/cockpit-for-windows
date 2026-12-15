@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later */
+/* This Windows gateway has no distro branding assets (logo.png,
+   brand-large.png, anaconda-branding.css) to copy from upstream Cockpit.
+   index.html uses #brand's text-brand variant (plain text, no image) from
+   login.css instead of the image-based #brand/#badge rules those assets
+   back; this file intentionally leaves #badge's background-image unset. */

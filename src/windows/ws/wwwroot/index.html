@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<!--
+  Markup and CSS copied from upstream Cockpit's pkg/static/login.html and
+  login.css, so this looks like the real Cockpit login page. The script is
+  this gateway's own, not upstream's login.js: this backend only speaks one
+  login mode (HTTP Basic -> a "cockpit" cookie), none of login.js's
+  host-key verification, PAM conversation/MFA, or remote-host selection
+  flows, so those markup sections stay in place for visual fidelity but are
+  never unhidden. See docs/adr/0003-cockpit-ws-contract.md.
+-->
+<html>
+
+<head>
+  <title>Windows cockpit-ws</title>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <link href="static/login.css" type="text/css" rel="stylesheet" />
+  <link href="static/branding.css" type="text/css" rel="stylesheet" />
+</head>
+
+<body class="login-pf">
+  <span id="badge"></span>
+
+  <div class="container" id="main">
+    <div class="container-body">
+      <h1 id="brand" class="text-brand">Windows cockpit-ws</h1>
+
+      <div id="error-group" class="pf-v6-c-alert pf-m-danger pf-m-plain pf-m-inline dialog-error" aria-label="inline danger alert" hidden="true">
+        <div class="pf-v6-c-alert__icon">
+          <svg fill="currentColor" viewBox="0 0 512 512" aria-hidden="true">
+            <path d="M504 256c0 136.997-111.043 248-248 248S8 392.997 8 256C8 119.083 119.043 8 256 8s248 111.083 248 248zm-248 50c-25.405 0-46 20.595-46 46s20.595 46 46 46 46-20.595 46-46-20.595-46-46-46zm-43.673-165.346l7.418 136c.347 6.364 5.609 11.346 11.982 11.346h28.546c6.373 0 11.635-4.982 11.982-11.346l7.418-136c.375-6.874-5.098-12.654-11.982-12.654h-63.383c-6.884 0-12.356 5.78-11.981 12.654z" />
+          </svg>
+        </div>
+        <div class="pf-v6-c-alert__description">
+          <p id="login-error-message"></p>
+        </div>
+      </div>
+
+      <div id="login" class="login-area">
+        <form id="login-form" onsubmit="return false">
+          <div id="user-group" class="form-group">
+            <label for="login-user-input" class="control-label">User name</label>
+            <input type="text" class="form-control" id="login-user-input" autocorrect="off" autocapitalize="none" autofocus="true" autocomplete="username" />
+          </div>
+
+          <div id="password-group" class="form-group">
+            <label for="login-password-input" class="control-label">Password</label>
+            <div class="password-with-toggle">
+              <input type="password" class="form-control" id="login-password-input" autocomplete="current-password" />
+            </div>
+          </div>
+
+          <div class="form-group login-actions">
+            <button class="pf-v6-c-button pf-m-primary login-button" id="login-button" type="submit">
+              <span id="login-button-text" class="button-text">Log in</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script type="text/javascript">
+    const form = document.getElementById('login-form');
+    const errorGroup = document.getElementById('error-group');
+    const errorMessage = document.getElementById('login-error-message');
+
+    function showError(text) {
+      errorMessage.textContent = text;
+      errorGroup.hidden = false;
+    }
+
+    form.addEventListener('submit', async () => {
+      errorGroup.hidden = true;
+      const user = document.getElementById('login-user-input').value;
+      const password = document.getElementById('login-password-input').value;
+      let response;
+      try {
+        response = await fetch('/cockpit/login', {
+          headers: { Authorization: 'Basic ' + btoa(user + ':' + password) },
+          credentials: 'same-origin',
+        });
+      } catch (networkError) {
+        showError('Could not reach the gateway: ' + networkError.message);
+        return;
+      }
+      if (response.status === 429) {
+        showError('Too many attempts. Wait and try again.');
+        return;
+      }
+      if (!response.ok) {
+        showError('Wrong user name or password');
+        return;
+      }
+      location.href = 'terminal.html';
+    });
+  </script>
+</body>
+</html>

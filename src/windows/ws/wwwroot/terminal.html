@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<!--
+  Minimal line-mode terminal page for this gateway's own browser UI (not an
+  upstream Cockpit shell port with a real pseudo-console: see
+  docs/adr/0003-cockpit-ws-contract.md). Opens /cockpit/socket, performs the
+  cockpit1 init handshake, opens one "stream" channel spawning an
+  interactive cmd.exe, and forwards typed lines to its stdin as data frames.
+  Requires a valid "cockpit" session cookie from index.html; the socket
+  itself enforces that server-side.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>cockpit-ws terminal (Windows)</title>
+<style>
+  body { font-family: ui-monospace, Consolas, monospace; background: #1e1e1e; color: #ddd;
+         margin: 0; height: 100vh; display: flex; flex-direction: column; }
+  #output { flex: 1; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+            padding: .75rem; font-size: .85rem; }
+  form { display: flex; border-top: 1px solid #444; }
+  #prompt { color: #888; padding: .5rem 0 .5rem .75rem; }
+  input { flex: 1; background: #1e1e1e; color: #ddd; border: none; padding: .5rem .75rem;
+          font: inherit; outline: none; }
+  #status { color: #888; font-size: .75rem; padding: .25rem .75rem; }
+</style>
+</head>
+<body>
+<div id="output"></div>
+<form id="line">
+  <span id="prompt">&gt;</span>
+  <input id="input" autocomplete="off" autofocus disabled placeholder="connecting...">
+</form>
+<div id="status"></div>
+<script>
+const output = document.getElementById('output');
+const input = document.getElementById('input');
+const status = document.getElementById('status');
+
+function append(text) {
+  output.textContent += text;
+  output.scrollTop = output.scrollHeight;
+}
+
+function setStatus(text) {
+  status.textContent = text;
+}
+
+const channel = 'term' + Math.random().toString(36).slice(2);
+const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+const ws = new WebSocket(proto + '//' + location.host + '/cockpit/socket', 'cockpit1');
+ws.binaryType = 'arraybuffer';
+const decoder = new TextDecoder();
+let initReceived = false;
+
+ws.addEventListener('open', () => setStatus('connected, waiting for handshake...'));
+
+ws.addEventListener('close', (event) => {
+  input.disabled = true;
+  input.placeholder = 'disconnected';
+  setStatus(event.code === 1000 ? 'disconnected' :
+    'disconnected (code ' + event.code + '). Reload, or log in again if the session expired.');
+});
+
+ws.addEventListener('error', () => setStatus('connection error'));
+
+ws.addEventListener('message', (event) => {
+  const raw = decoder.decode(event.data);
+  const splitAt = raw.indexOf('\n');
+  const frameChannel = splitAt < 0 ? raw : raw.slice(0, splitAt);
+  const payload = splitAt < 0 ? '' : raw.slice(splitAt + 1);
+
+  if (frameChannel === '') {
+    const message = JSON.parse(payload);
+    if (message.command === 'init' && !initReceived) {
+      initReceived = true;
+      ws.send(JSON.stringify({ command: 'init', version: 1 }));
+      ws.send(JSON.stringify({
+        command: 'open', channel, payload: 'stream', spawn: ['cmd.exe'], err: 'message',
+      }));
+      input.disabled = false;
+      input.placeholder = '';
+      input.focus();
+      setStatus('session open');
+      return;
+    }
+    if (message.command === 'close' && message.channel === channel) {
+      input.disabled = true;
+      input.placeholder = 'session closed';
+      const reason = message.problem || (message.exitStatus !== undefined ? 'exit ' + message.exitStatus : '');
+      setStatus('channel closed' + (reason ? ': ' + reason : '') + (message.message ? ' — ' + message.message : ''));
+    }
+    return;
+  }
+
+  if (frameChannel === channel)
+    append(payload);
+});
+
+document.getElementById('line').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (ws.readyState !== WebSocket.OPEN || input.disabled)
+    return;
+  const text = input.value;
+  input.value = '';
+  ws.send(channel + '\n' + text + '\r\n');
+});
+</script>
+</body>
+</html>

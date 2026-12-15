@@ -55,6 +55,13 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 var app = builder.Build();
+// Minimal browser UI (login + a terminal page over the stream channel), not
+// an upstream Cockpit shell port: see docs/adr/0003-cockpit-ws-contract.md.
+// wwwroot content is served unauthenticated (this is loopback-only, and
+// terminal.html cannot do anything without a valid "cockpit" cookie, since
+// /cockpit/socket itself still requires one).
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
 
 app.MapGet("/cockpit/login", (HttpContext context) => HandleLogin(context, sessions, logins));
@@ -183,8 +190,11 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
             var (channelName, payload) = Split(raw);
             if (channelName != "")
             {
-                // Inbound stdin for an open channel is accepted but discarded: no
-                // bridged channel in this slice consumes client-sent data frames.
+                // Forwarded to the channel's stdin, if it has one open (the
+                // terminal page's stream channel does; a one-shot spawn with
+                // nothing writing to it just never drains the queue).
+                if (channels.TryGetValue(channelName, out var dataCtx))
+                    dataCtx.Stdin.TryWrite(Encoding.UTF8.GetBytes(payload));
                 continue;
             }
 
@@ -197,16 +207,27 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
                     break;
                 case "close" when message.TryGetProperty("channel", out var closeChannel):
                     if (channels.TryRemove(closeChannel.GetString() ?? "", out var toCancel))
+                    {
+                        toCancel.Stdin.TryComplete();
                         toCancel.Cancel.Cancel();
+                    }
+                    break;
+                case "done" when message.TryGetProperty("channel", out var doneChannel):
+                    // The client has no more input to send; let the forwarder
+                    // close the process's stdin instead of discarding this.
+                    if (channels.TryGetValue(doneChannel.GetString() ?? "", out var doneCtx))
+                        doneCtx.Stdin.TryComplete();
                     break;
                 default:
-                    // "done" and anything else: no stdin forwarding to cancel in this slice.
                     break;
             }
         }
 
         foreach (var ctx in channels.Values)
+        {
+            ctx.Stdin.TryComplete();
             ctx.Cancel.Cancel();
+        }
     }
     catch (OperationCanceledException)
     {
@@ -215,6 +236,15 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
     catch (Exception error) when (error is IOException or WebSocketException or JsonException or InvalidDataException)
     {
         logger.LogWarning("Cockpit socket ended: {Error}", error.GetType().Name);
+    }
+    catch (Exception error)
+    {
+        // Anything else here would otherwise escape as an unhandled exception
+        // on an already-upgraded connection, which has no HTTP status left to
+        // report and so just looks like the TCP connection dying to the
+        // client. Logging it is strictly better than that even though this
+        // slice has no more specific handling for it yet.
+        logger.LogError(error, "Cockpit socket ended on an unexpected exception");
     }
     finally
     {
@@ -230,7 +260,8 @@ static void HandleOpen(JsonElement message, Session session, ChannelWriter<ReadO
     var channel = message.GetProperty("channel").GetString() ?? "";
     var payload = message.TryGetProperty("payload", out var p) ? p.GetString() : null;
     var channelCancel = CancellationTokenSource.CreateLinkedTokenSource(linked);
-    channels[channel] = new ChannelContext(channelCancel);
+    var stdin = System.Threading.Channels.Channel.CreateUnbounded<byte[]>();
+    channels[channel] = new ChannelContext(channelCancel, stdin.Writer);
 
     if (payload != "stream")
     {
@@ -259,16 +290,16 @@ static void HandleOpen(JsonElement message, Session session, ChannelWriter<ReadO
         return;
     }
 
-    _ = Task.Run(() => RunSpawn(channel, argv, session, outbound, channelCancel.Token, logger)
+    _ = Task.Run(() => RunSpawn(channel, argv, session, outbound, stdin.Reader, channelCancel.Token, logger)
         .ContinueWith(t => channels.TryRemove(channel, out _)), channelCancel.Token);
 }
 
 static async Task RunSpawn(string channel, string[] argv, Session session,
-    ChannelWriter<ReadOnlyMemory<byte>> outbound, CancellationToken token, ILogger logger)
+    ChannelWriter<ReadOnlyMemory<byte>> outbound, ChannelReader<byte[]> stdin, CancellationToken token, ILogger logger)
 {
     try
     {
-        await RunSpawnCore(channel, argv, session, outbound, token);
+        await RunSpawnCore(channel, argv, session, outbound, stdin, token);
     }
     catch (ChannelClosedException)
     {
@@ -278,7 +309,7 @@ static async Task RunSpawn(string channel, string[] argv, Session session,
 }
 
 static async Task RunSpawnCore(string channel, string[] argv, Session session,
-    ChannelWriter<ReadOnlyMemory<byte>> outbound, CancellationToken token)
+    ChannelWriter<ReadOnlyMemory<byte>> outbound, ChannelReader<byte[]> stdin, CancellationToken token)
 {
     if (argv.Length == 0)
     {
@@ -324,9 +355,7 @@ static async Task RunSpawnCore(string channel, string[] argv, Session session,
             await SendControl(outbound, "", new { command = "close", channel, problem = ProblemFor(error), message = error.Message });
             return;
         }
-        // No stdin is ever written (inbound data frames are discarded); close
-        // it so a command that reads stdin to EOF does not hang.
-        managed.StandardInput.Close();
+        _ = ForwardStdin(stdin, managed.StandardInput.BaseStream, token);
         stdoutSource = managed.StandardOutput.BaseStream;
         readStderr = t => managed.StandardError.ReadToEndAsync(t);
         child = new ManagedSpawnedProcess(managed);
@@ -343,6 +372,7 @@ static async Task RunSpawnCore(string channel, string[] argv, Session session,
             await SendControl(outbound, "", new { command = "close", channel, problem = ProblemFor(error), message = error.Message });
             return;
         }
+        _ = ForwardStdin(stdin, spawned.Stdin, token);
         stdoutSource = spawned.Stdout;
         // Not StreamReader.ReadToEndAsync: on the cancellation this path relies
         // on (see drainCts below) it discards everything read so far instead
@@ -456,6 +486,29 @@ static string ProblemFor(Win32Exception error) => error.NativeErrorCode switch
     _ => "internal-error",
 };
 
+// Drains the channel's inbound data frames into the process's stdin, for a
+// terminal-style channel where the client keeps typing after the process
+// starts. A one-shot spawn with nothing writing to its stdin channel just
+// never has this do anything until the channel closes, which completes the
+// reader and closes the stream below.
+static async Task ForwardStdin(ChannelReader<byte[]> stdin, Stream target, CancellationToken token)
+{
+    try
+    {
+        await foreach (var chunk in stdin.ReadAllAsync(token))
+        {
+            await target.WriteAsync(chunk, token);
+            await target.FlushAsync(token);
+        }
+    }
+    catch (OperationCanceledException) { }
+    catch (IOException) { }
+    finally
+    {
+        try { target.Close(); } catch (IOException) { }
+    }
+}
+
 static byte[] Concat(byte[] first, byte[] second)
 {
     var result = new byte[first.Length + second.Length];
@@ -541,7 +594,7 @@ static async Task<string?> ReceiveMessage(WebSocket socket, CancellationToken to
     }
 }
 
-sealed record ChannelContext(CancellationTokenSource Cancel);
+sealed record ChannelContext(CancellationTokenSource Cancel, ChannelWriter<byte[]> Stdin);
 
 // Same-identity spawn uses .NET's own Process (full fidelity: real async pipe
 // reads, reliable exit detection). Cross-user spawn (NativeSpawn.Result) uses
@@ -763,6 +816,7 @@ static class NativeSpawn
         public required IntPtr ProcessHandle { private get; init; }
         public required FileStream Stdout { get; init; }
         public required FileStream Stderr { get; init; }
+        public required FileStream Stdin { get; init; }
 
         public int Id => Pid;
 
@@ -794,6 +848,7 @@ static class NativeSpawn
             CloseHandle(ProcessHandle);
             Stdout.Dispose();
             Stderr.Dispose();
+            Stdin.Dispose();
         }
     }
 
@@ -803,12 +858,13 @@ static class NativeSpawn
 
         var (stdoutRead, stdoutWrite) = CreateOverlappedPipePair();
         var (stderrRead, stderrWrite) = CreateOverlappedPipePair();
-        // Nothing ever writes to stdin; give the child a pipe whose write end
-        // we close immediately below, so a read on stdin sees EOF rather than
-        // blocking the child on an inherited console handle it can't use.
-        // Plain CreatePipe is fine here: the parent never reads this one, so
-        // the non-cancellable-read problem that overlapped stdout/stderr work
-        // around does not apply.
+        // A caller that never writes to Result.Stdin (a one-shot spawn) just
+        // leaves the write end open with nothing sent; the child's read of
+        // its own stdin blocks, same as it would with a real empty terminal
+        // input, until RunSpawnCore's own cancellation kills the process.
+        // Plain CreatePipe is fine for the write side: writes rarely block,
+        // so the non-cancellable-I/O problem overlapped stdout/stderr work
+        // around does not apply here.
         if (!CreatePipe(out var stdinRead, out var stdinWrite, ref inheritable, 0))
             throw new Win32Exception(Marshal.GetLastWin32Error());
         SetHandleInformation(stdinWrite, HandleFlagInherit, 0);
@@ -834,15 +890,17 @@ static class NativeSpawn
 
         // The child-side handles must be closed on the parent's side once the
         // child process has them, or the parent's read ends never see EOF.
+        // stdinWrite is the parent's side of stdin, not a child-side handle:
+        // it stays open so the gateway can still write to it (ForwardStdin).
         stdinRead.Dispose();
         stdoutWrite.Dispose();
         stderrWrite.Dispose();
-        stdinWrite.Dispose();
 
         if (!ok)
         {
             stdoutRead.Dispose();
             stderrRead.Dispose();
+            stdinWrite.Dispose();
             throw new Win32Exception(error);
         }
 
@@ -853,6 +911,7 @@ static class NativeSpawn
             ProcessHandle = processInfo.Process,
             Stdout = new FileStream(stdoutRead, FileAccess.Read, 4096, isAsync: true),
             Stderr = new FileStream(stderrRead, FileAccess.Read, 4096, isAsync: true),
+            Stdin = new FileStream(stdinWrite, FileAccess.Write, 4096, isAsync: false),
         };
     }
 
