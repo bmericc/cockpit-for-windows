@@ -12,3 +12,11 @@
 - P0 acceptance gaps: no authenticated browser session, gateway, live CPU/RAM metrics, upstream frontend integration or Windows executable packaging. Server 2022/2025 remain untested.
 
 Next: decide gateway/authentication architecture and build a secure read-only P1 vertical slice. Do not deploy a service or open a firewall during this checkpoint.
+
+## 2026-12-15 — `cockpit-ws` Windows priority
+
+- Audited the upstream `src/ws` build and startup. `gio-unix-2.0`, PAM, `libsystemd`, Unix sockets and process/session code prevent a simple Windows recompile. ADR 0002 records the replacement-gateway experiment and remaining direct-port option.
+- Added `src/windows/ws`, a .NET 10 Kestrel gateway experiment. It binds loopback port 9090, uses Windows Negotiate, restricts authenticated requests to the gateway process SID, checks WebSocket origin, and forwards Cockpit WebSocket message bodies to the fixed Python bridge over stdio. The authenticated `/probe` page requests one real host-info channel.
+- On Windows 11, the project built with .NET SDK 10.0.405: zero warnings and zero errors. Locked NuGet dependencies are recorded in `packages.lock.json`.
+- Verified `127.0.0.1:9090` listening only. Unauthenticated `/health`, `/probe` and WebSocket upgrade requests returned 401. Edge from the user's desktop session returned 200 with `{"status":"ok"}` for authenticated `/health`. `curl` in an SSH session had no SSPI credentials (`SEC_E_NO_CREDENTIALS`); that is an environment limitation, not a successful authenticated curl check.
+- Browser WebSocket exchange through `/probe` remains unverified until the interactive browser test completes. The temporary gateway process was stopped after the HTTP checks. The temporary .NET 10 SDK and source copy remain in the test user's Temp directory for the next validation run; the SDK's first-run setup also created its ordinary per-user development certificate and ASP.NET Data Protection key. No TLS, full Cockpit shell route, service-hosted identity delegation or remote access is implemented. This gateway is not a production server.
