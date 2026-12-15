@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "milestone": "P0",
+  "channels": ["windows-host-info1"],
+  "features": {
+    "host-identity": true,
+    "os-version": true,
+    "cpu-count": true,
+    "physical-memory": true,
+    "live-metrics": false,
+    "services": false,
+    "terminal": false,
+    "updates": false
+  }
+}
