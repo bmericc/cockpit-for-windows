@@ -66,6 +66,36 @@ app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSecond
 
 app.MapGet("/cockpit/login", (HttpContext context) => HandleLogin(context, sessions, logins));
 
+// Real cockpit-ws builds these from every installed package's manifest.json
+// at request time (src/cockpit/packages.py's load_manifests_js/_json). This
+// gateway ships exactly one package (the "shell" UI, copied prebuilt into
+// wwwroot/cockpit/shell per docs/adr/0003-cockpit-ws-contract.md); any page
+// shell.js would normally reach through another package's manifest (system
+// info, services, users, ...) has nothing to show, which is deliberate: this
+// slice has no backend for those, not a bug to fix here.
+var shellManifest = JsonDocument.Parse(File.ReadAllText(
+    Path.Combine(app.Environment.WebRootPath, "cockpit", "shell", "manifest.json"))).RootElement;
+var manifestsJson = JsonSerializer.Serialize(new { shell = shellManifest });
+app.MapGet("/cockpit/manifests.json", () => Results.Text(manifestsJson, "application/json"));
+app.MapGet("/cockpit/manifests-i18n.js", () => Results.Text($$"""
+    (function (root, data) {
+        if (typeof define === 'function' && define.amd) {
+            define(data);
+        }
+        if (typeof cockpit === 'object') {
+            cockpit.manifests = data;
+        } else {
+            root.manifests = data;
+        }
+    }(this, {{manifestsJson}}))
+    """, "text/javascript"));
+// No translation catalog is shipped (English only); this is the same empty
+// catalog shape real cockpit-ws falls back to when no better match exists
+// for the client's negotiated language.
+app.MapGet("/cockpit/po.js", () => Results.Text(
+    """cockpit.locale({ "": { "plural-forms": (n) => (n != 1), "language": "en", "language-direction": "ltr" } })""",
+    "text/javascript"));
+
 app.MapGet("/health", (HttpContext context) =>
     SessionFromCookie(context, sessions) is not null ? Results.Ok(new { status = "ok" }) : Results.Unauthorized());
 
