@@ -6,7 +6,7 @@ Baseline: upstream Cockpit tag `374`, commit `b7de6156607a02d729eb5ed51b0ae618b1
 | --- | --- | --- |
 | Stdio byte length framing, UTF-8 channel names | Implemented with 1 MiB frame limit | `tests/windows/test_bridge.py`; malformed and fragmented input tests |
 | Initial `init`, version 1 | Implemented | Both ends send `init`; incompatible versions rejected |
-| `open`, `ready`, data, `done`, `close` | Implemented for `windows-host-info1` only | Contract test; one-shot JSON host information |
+| `open`, `ready`, data, `done`, `close` | Implemented for `windows-host-info1` only | Contract test and native Windows subprocess test; one-shot JSON host information |
 | Unsupported payloads | Explicit `close` with `not-supported` | Contract test |
 | `ping` / `pong` | Basic handling | Needs upstream session test |
 | Channel flow control, acks, options, kill, authorize | Not implemented | Must be specified before a general channel is exposed |
