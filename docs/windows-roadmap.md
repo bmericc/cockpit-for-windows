@@ -2,6 +2,14 @@
 
 Status: proposed implementation order, 2026-12-15. Baseline: Cockpit tag `374` (`b7de6156607a02d729eb5ed51b0ae618b1afab5c`). This plan starts from the existing P0 bridge and `src/windows/ws` experiment. Do not start the next feature stage until the preceding acceptance checks pass.
 
+**2026-12-15 update:** ADR 0003 superseded step 2's Negotiate assumption. The
+gateway now does HTTP Basic + cookie + `stream`/`spawn`, matching the user's
+`cockpit-mcp-gateway` client, which is this port's actual first consumer.
+Step 1's upstream-browser `/probe` exit criterion is deprioritized until a
+Windows host is reachable from that fleet manager; steps 3-5 (HTTP package
+routes, bridge contract, first UI page) are unaffected and still serve the
+eventual upstream-shell goal.
+
 ## Target path
 
 ```text

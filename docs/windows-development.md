@@ -22,27 +22,50 @@ The bridge is a trusted-child process prototype. Its parent must authenticate th
 
 ## Windows gateway experiment
 
-`src/windows/ws` is an experimental `cockpit-ws` replacement slice. It requires the supported .NET 10 SDK and Python 3 on Windows. From the repository root in PowerShell:
+`src/windows/ws` is an experimental `cockpit-ws` replacement slice. As of ADR
+0003 it implements the real `cockpit-ws` HTTP Basic login + cookie + WebSocket
+`stream`/`spawn` contract (not Negotiate), to match the user's own
+`cockpit-mcp-gateway` client. It requires the supported .NET 10 SDK on
+Windows. From the repository root in PowerShell:
 
 ```powershell
 dotnet build src/windows/ws/Cockpit.Windows.Ws.csproj
-$env:COCKPIT_WINDOWS_PYTHON = (Get-Command python -All | Where-Object { $_.Source -notlike '*\WindowsApps\*' } | Select-Object -First 1 -ExpandProperty Source)
-$env:COCKPIT_WINDOWS_BRIDGE = (Resolve-Path src/windows/bridge.py).Path
 dotnet run --no-build --project src/windows/ws/Cockpit.Windows.Ws.csproj
 ```
 
-It listens only on `http://localhost:9090` for local development. A request without Windows credentials must return 401:
+It listens only on `https://127.0.0.1:9090` (loopback) with a locally
+generated, non-trusted self-signed certificate. Login:
 
 ```powershell
-curl.exe --noproxy '*' -i http://localhost:9090/health
+curl.exe --noproxy '*' -k -i -u "<windows-user>:<password>" https://127.0.0.1:9090/cockpit/login
 ```
 
-From the interactive desktop session, a same-user request can use Windows credentials:
+A bad password returns 401; five failures from the same client in five
+minutes return 429. A good login returns `Set-Cookie: cockpit=<token>`.
 
-```powershell
-curl.exe --noproxy '*' --negotiate -u : -i http://localhost:9090/health
+The WebSocket route is `/cockpit/socket`, subprotocol `cockpit1`, cookie
+auth, exact-origin check. Opening a channel with
+`{"command":"open","channel":"1","payload":"stream","spawn":["cmd.exe","/c","whoami"]}`
+runs that command as the authenticated Windows account and reports
+`ready`/data/`done`/`close{exit-status,message}`, matching
+`cockpit_client.py`'s `spawn()`. `superuser:"require"` always closes with
+`problem:"terminated"` (no elevation model yet). The gateway no longer serves
+the P0 slice's `windows-host-info1` channel or `/probe`: any `open` payload
+other than `stream` now gets `close{problem:"not-supported"}`. The stdio
+bridge (`src/windows/bridge.py`) and its `tests/windows` suite still exist and
+run standalone (see the P0 section above); they are not reachable through
+`/cockpit/socket` anymore.
+
+No remote access, service hosting, static Cockpit packages, or privilege
+elevation is included. Do not bind this listener to a network interface
+without a separate, explicit review (TLS trust, firewall rule).
+
+To exercise it directly from `cockpit-mcp-gateway`'s own client on the Mac
+over SSH port-forwarding (so credentials never leave the tunnel):
+
+```sh
+ssh -L 19090:127.0.0.1:9090 <windows-test-host>
 ```
 
-The WebSocket route is `/cockpit/socket`. It requires authentication and an exact loopback `Origin` header. It forwards WebSocket Cockpit message bodies to the Python bridge's stdio byte stream. Only the bridge's private `windows-host-info1` channel is available. No upstream Cockpit shell, remote access, service hosting or TLS is included; do not use this development listener for remote management.
-
-Open `http://localhost:9090/probe` in Edge from the same Windows account to exercise browser authentication, WebSocket framing and the real host-info channel. The page displays the result without exposing a command channel.
+then point a `cockpit_client.CockpitSession("https://127.0.0.1:19090", user, password, verify_tls=False)`
+at it and call `.spawn(["cmd.exe", "/c", "whoami"])`.
