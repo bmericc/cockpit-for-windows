@@ -5,7 +5,7 @@
 
 
 # Build and install tree as systemd-sysext.
-# See ../HACKING.MD section "Working on your local machine: systemd-sysext"
+# See ../docs/HACKING.md section "Working on your local machine: systemd-sysext"
 
 set -eu
 

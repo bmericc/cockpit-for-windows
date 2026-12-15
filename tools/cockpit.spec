@@ -204,7 +204,7 @@ mkdir -p $RPM_BUILD_ROOT%{pamconfdir}
 install -p -m 644 %{pamconfig} $RPM_BUILD_ROOT%{pamconfdir}/cockpit
 
 rm -f %{buildroot}/%{_libdir}/cockpit/*.so
-install -D -p -m 644 AUTHORS README.md %{buildroot}%{_docdir}/cockpit/
+install -D -p -m 644 AUTHORS docs/README.md %{buildroot}%{_docdir}/cockpit/
 
 # We install the upstream pre-built docs as we can't build them
 %if %{defined bundle_docs}

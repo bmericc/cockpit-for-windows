@@ -48,13 +48,13 @@ We also provide a Flatpak app called [Cockpit Client](https://flathub.org/en/app
 
 | Light                                                                         | Dark                                                                        |
 | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| ![Screenshot of high-level overview in light mode](./doc/overview-light.png)  | ![Screenshot of high-level overview in dark mode](./doc/overview-dark.png)  |
-| ![Screenshot of account management in light mode](./doc/accounts-light.png)   | ![Screenshot of account management in dark mode](./doc/accounts-dark.png)   |
-| ![Screenshot of network management in light mode](./doc/networking-light.png) | ![Screenshot of network management in dark mode](./doc/networking-dark.png) |
+| ![Screenshot of high-level overview in light mode](../doc/overview-light.png)  | ![Screenshot of high-level overview in dark mode](../doc/overview-dark.png)  |
+| ![Screenshot of account management in light mode](../doc/accounts-light.png)   | ![Screenshot of account management in dark mode](../doc/accounts-dark.png)   |
+| ![Screenshot of network management in light mode](../doc/networking-light.png) | ![Screenshot of network management in dark mode](../doc/networking-dark.png) |
 
 ## Contributors
 
-To quickly make code contributions we have a [HACKING.md](./HACKING.md) that outlines the devel environment and running tests. For more in-depth we have a [developer documentation](https://github.com/cockpit-project/cockpit/wiki/Contributing) that links to more resources about setting up the local environment, how designs are proposed, creating and running tests, and our overall contribution process.
+To quickly make code contributions we have a [HACKING.md](HACKING.md) that outlines the devel environment and running tests. For more in-depth we have a [developer documentation](https://github.com/cockpit-project/cockpit/wiki/Contributing) that links to more resources about setting up the local environment, how designs are proposed, creating and running tests, and our overall contribution process.
 
 Translations are managed in [Weblate](https://translate.fedoraproject.org/projects/cockpit/cockpit/).
 
@@ -64,11 +64,11 @@ Please see [SECURITY.md](https://github.com/cockpit-project/.github/blob/main/SE
 
 ## Licenses
 
-* [LGPL-2.1 or later](./LICENSES/LGPL-2.1.txt)
-* [GPL-3.0 or later](./LICENSES/GPL-3.0.txt)
-* [BSD-3](./LICENSES/BSD-3-Clause.txt)
-* [CC-BY-SA-3.0](./LICENSES/CC-BY-SA-3.0.txt)
-* [MIT](./LICENSES/MIT.txt)
+* [LGPL-2.1 or later](../LICENSES/LGPL-2.1.txt)
+* [GPL-3.0 or later](../LICENSES/GPL-3.0.txt)
+* [BSD-3](../LICENSES/BSD-3-Clause.txt)
+* [CC-BY-SA-3.0](../LICENSES/CC-BY-SA-3.0.txt)
+* [MIT](../LICENSES/MIT.txt)
 
 ## Links
 

@@ -85,11 +85,11 @@ files.
 
 The recommended way to build bundles is to use the "watch" mode
 (`-w` or`--watch`) on the page you are working on. For example, if you want to
-work on anything in [pkg/systemd](./pkg/systemd/), run:
+work on anything in [pkg/systemd](../pkg/systemd/), run:
 
     ./build.js -w systemd
 
-See [pkg/](./pkg/) for a list of all pages.
+See [pkg/](../pkg/) for a list of all pages.
 
 If you work on a change that affects multiple pages (such as a file in
 pkg/lib/), you can also build all pages:
@@ -110,7 +110,7 @@ Press `Ctrl-C` to stop watch mode when you are done changing the code.
 You often need to test code changes in a VM. You can set the `$RSYNC` env
 variable to copy the built page into the given SSH target's
 /usr/local/share/cockpit/ directory. If you use Cockpit's own test VMs and set up the
-SSH `c` alias as described in [test/README.md](./test/README.md), you can use
+SSH `c` alias as described in [test/README.md](test/README.md), you can use
 one of these commands:
 
     RSYNC=c ./build.js -w kdump
@@ -211,7 +211,7 @@ integration tests locally.
 
 The Cockpit bridge is the initial program launched in a Cockpit Linux session:
 Its stdin/out is connected to the web socket (and thus to JavaScript in the
-[pages](pkg/)), where it speaks a [JSON protocol](doc/protocol.md) that
+[pages](../pkg/)), where it speaks a [JSON protocol](doc/protocol.md) that
 multiplexes "channels" -- abstractions of operating system APIs that the pages
 use to implement their functionality. This protocol is translated into
 operating system calls such as opening or writing files, D-Bus calls, or HTTP

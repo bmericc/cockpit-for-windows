@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 #
 # This channel payload type translates JSON encoded messages on a
 # Cockpit channel to D-Bus messages, in a mostly straightforward way.
-# See doc/protocol.md for a description of the basics.
+# See docs/doc/protocol.md for a description of the basics.
 #
 # However, dbusjson3 offers some advanced features as well that are
 # meant to support the "magic" DBusProxy objects implemented by

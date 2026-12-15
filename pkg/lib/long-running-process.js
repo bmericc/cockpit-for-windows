@@ -5,7 +5,7 @@
 
 /* Manage a long-running precious process that runs independently from a Cockpit
  * session in a transient systemd service unit. See
- * examples/long-running-process/README.md for details.
+ * docs/examples/long-running-process/README.md for details.
  *
  * The unit will run as root, on the system systemd manager, so that every privileged
  * Cockpit session shares the same unit. The same approach works in principle on

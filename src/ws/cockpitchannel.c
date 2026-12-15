@@ -46,7 +46,7 @@
  * closes then the channel closes, but the channel can also close
  * individually either for failure reasons, or with an orderly shutdown.
  *
- * See doc/protocol.md for information about channels.
+ * See docs/doc/protocol.md for information about channels.
  *
  * A channel can do flow control in two ways:
  *

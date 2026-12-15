@@ -2,7 +2,7 @@
 
 This directory contains automated integration tests for Cockpit, and the
 support files for them. The architecture of the automated integration tests is
-described in [ARCHITECTURE](./ARCHITECTURE.md)
+described in [ARCHITECTURE](ARCHITECTURE.md)
 
 To run the tests on Fedora, refer to the [HACKING](../HACKING.md) guide for
 installation of all of the necessary build and test dependencies. There's
@@ -27,7 +27,7 @@ This uses the default OS image. See `$TEST_OS` below how to select a different o
 See `test/image-prepare --help` for some special modes, like skipping unit
 tests, building overlays, or preparing an image with the
 [cockpit/ws container](https://quay.io/repository/cockpit/ws) instead of RPMs.
-See our scenarios in [test/run](./run) for how they are being used.
+See our scenarios in [test/run](../../test/run) for how they are being used.
 
 In most cases you want to run an individual test in a suite, for example:
 

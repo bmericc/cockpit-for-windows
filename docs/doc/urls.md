@@ -47,8 +47,8 @@ are valid for any application, just replace `/cockpit/` with `/cockpit+applicati
    their JavaScript cannot talk to them directly due to Cockpit's strict
    [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP).
 
-   See the [xhr-proxy example](../examples/xhr-proxy) how to wrap a TCP HTTP
-   port, or the [gtk-broadway example](../examples/gtk-broadway) for a more
+   See the [xhr-proxy example](../../examples/xhr-proxy) how to wrap a TCP HTTP
+   port, or the [gtk-broadway example](../../examples/gtk-broadway) for a more
    complex wrapping of a stream socket.
 
 When loading through cockpit-ws any URL that does not begin with an

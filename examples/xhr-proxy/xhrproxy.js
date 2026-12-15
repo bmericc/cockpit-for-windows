@@ -9,8 +9,8 @@
  *
  * Documentation links:
  * - https://docs.cockpit-project.org/cockpit-guide/latest/guide/cockpit-channels.html
- * - doc/protocol.md
- * - doc/urls.md
+ * - docs/doc/protocol.md
+ * - docs/doc/urls.md
  */
 
 const origXHROpen = XMLHttpRequest.prototype.open;

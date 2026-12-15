@@ -31,7 +31,7 @@
  * CockpitPipeTransport:
  *
  * A #CockpitTransport implementation that shuttles data over a
- * #CockpitPipe. See doc/protocol.md for information on how the
+ * #CockpitPipe. See docs/doc/protocol.md for information on how the
  * framing looks ... including the MSB length prefix.
  */
 

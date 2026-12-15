@@ -12,7 +12,7 @@ flooding any peer by sending messages along any link in the graph
 too rapidly.
 
 Cockpit's flow control operates at the level of channels in the protocol
-(described in doc/protocol.md). A simple blocking of any peer's message input
+(described in docs/doc/protocol.md). A simple blocking of any peer's message input
 would block all channels, and not have the desired effect of slowing
 down a certain channel which is flooding communication.
 

@@ -57,21 +57,21 @@ Structure
 The startup of these instances and isolating them from one another makes heavy
 use of systemd features.
 
- * The top-level unit that the admin enables/controls is [cockpit.socket](../ws/cockpit.socket.in),
+ * The top-level unit that the admin enables/controls is [cockpit.socket](../../../src/ws/cockpit.socket.in),
    which listens to the port (9090 by default).
- * That activates [cockpit.service](../ws/cockpit.service.in), which ensures
+ * That activates [cockpit.service](../../../src/ws/cockpit.service.in), which ensures
    that a server TLS certificate is present and starts `cockpit-tls`, usually
    as user `cockpit-ws` (for historical reasons, to avoid having to change the
    ownership of `/etc/cockpit/ws-certs.d/*` on upgrades).
  * When accepting a connection, cockpit-tls checks if it uses TLS:
-   - If not, it connects to [cockpit-wsinstance-http.socket](../src/ws/cockpit-wsinstance-http.socket.in) or
-     [cockpit-wsinstance-http-redirect.socket](../src/ws/cockpit-wsinstance-http-redirect.socket.in).
+   - If not, it connects to [cockpit-wsinstance-http.socket](../../../src/src/ws/cockpit-wsinstance-http.socket.in) or
+     [cockpit-wsinstance-http-redirect.socket](../../../src/src/ws/cockpit-wsinstance-http-redirect.socket.in).
    - If the connection does use TLS, it calculates the fingerprint of the
      client certificate (using the empty string if there is none), and connects
-     to [cockpit-wsinstance-https-factory.socket](../src/ws/cockpit-wsinstance-https-factory.socket.in).
+     to [cockpit-wsinstance-https-factory.socket](../../../src/src/ws/cockpit-wsinstance-https-factory.socket.in).
      This starts a helper factory process `cockpit-wsinstance-factory` that
      reads the fingerprint from stdin, and asks systemd to start a new
-     [cockpit-wsinstance-https@fingerprint.socket](../src/ws/cockpit-wsinstance-https@.socket.in)
+     [cockpit-wsinstance-https@fingerprint.socket](../../../src/src/ws/cockpit-wsinstance-https@.socket.in)
      and .service pair.
  * Each instance runs in its own systemd cgroup, as another unprivileged
    dynamic system user `cockpit-wsinstance-socket`.
@@ -83,8 +83,8 @@ Client certificate authentication
 ---------------------------------
 
 This must be explicitly enabled in cockpit.conf with `ClientCertAuthentication = yes`,
-see the [guide](../../doc/guide/cert-authentication.xml) and
-[manpage](../../doc/man/cockpit.conf.xml). Then cockpit-tls will ask the
+see the [guide](../../../doc/guide/cert-authentication.xml) and
+[manpage](../../../doc/man/cockpit.conf.xml). Then cockpit-tls will ask the
 browser for a client certificate.
 
 Commonly this is provided by a smart card, but it's equally possible to import

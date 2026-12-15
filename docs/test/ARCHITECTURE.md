@@ -24,7 +24,7 @@ To automate user actions on the web page, Cockpit is tested in a browser
 controlled using the [Webdriver BiDi](https://w3c.github.io/webdriver-bidi/)
 protocol which is supported by all modern browsers.
 
-The Python test framework in [test/common](./common) is responsible for setting up the
+The Python test framework in [test/common](../../test/common) is responsible for setting up the
 test environment, running tests and reporting of the test output.
 
 Diagram of the interaction of Browser/Machine/Webdriver/Test Framework.
@@ -143,7 +143,7 @@ existing global machine.
 
 Cockpit uses a custom test runner to run the tests, spread the load across
 parallel instances and special handling of test failures. The test runner is
-implemented in Python in [test/common/run-tests](./common/run-tests) and expects
+implemented in Python in [test/common/run-tests](../../test/common/run-tests) and expects
 a list of tests to be provided.
 
 The provided tests are collected and split up in "destructive" and
@@ -235,15 +235,15 @@ For our own managed infrastructure the entry point of the Cockpit tests is
 `TEST_OS` environment variable to be set to determine what distribution to run
 the tests under, and a `TEST_SCENARIO` environment variable to determine the
 type of test. A list of currently supported scenarios can be found in
-[test/run](./run).
+[test/run](../../test/run).
 
 Cockpit's tests are split up in scenarios to heavily parallelize our testing and
 allow for faster retrying.
 
-[test/run](./run) prepares an Virtual machine image for the given `TEST_OS` and then
+[test/run](../../test/run) prepares an Virtual machine image for the given `TEST_OS` and then
 runs the tests by calling `test/common/run-tests` with the provided tests.
 
-The [tmt](https://tmt.readthedocs.io) test is defined in [test/browser/main.fmf](./browser/main.fmf). These
+The [tmt](https://tmt.readthedocs.io) test is defined in [test/browser/main.fmf](../../test/browser/main.fmf). These
 run on the Testing Farm (TF), triggered by [Packit](https://packit.dev/) for upstream PRs. On TF we
 get a single virtual machine without a hypervisor so tests run on the virtual
 machine directly. This also implies that only "non-destructive" tests can be run.
