@@ -1,0 +1,66 @@
+# Windows port implementation plan: gateway to UI
+
+Status: proposed implementation order, 2026-12-15. Baseline: Cockpit tag `374` (`b7de6156607a02d729eb5ed51b0ae618b1afab5c`). This plan starts from the existing P0 bridge and `src/windows/ws` experiment. Do not start the next feature stage until the preceding acceptance checks pass.
+
+## Target path
+
+```text
+Browser: upstream cockpit.js + shell + Windows pages
+  -> loopback HTTPS / authenticated WebSocket
+Windows gateway: auth, sessions, HTTP packages, protocol routing
+  -> bounded stdio transport under the authenticated Windows user
+Windows bridge: Cockpit channels and capability manifest
+  -> typed Win32 / CIM / SCM adapters
+```
+
+The C `cockpit-ws` implementation remains the behavior reference. The experimental Windows gateway is not a claim of full `cockpit-ws` compatibility. Keep upstream files intact and record each divergence.
+
+## 1. Prove the `cockpit-ws` WebSocket boundary
+
+- Finish the authenticated Edge `/probe` run: browser `init`, `open windows-host-info1`, `ready`, data, `done`, `close`, then disconnect cleanup. Capture a test artifact without credentials or tokens.
+- Compare the gateway's message encoding and handshake with pinned upstream `pkg/lib/cockpit/_internal/transport.js`, `src/ws/cockpitwebservice.c` and protocol fixtures. Add tests for fragmented WebSocket messages, UTF-8 byte counts, malformed control data, size and channel limits, cancellation, and backpressure.
+- Prove that unauthenticated HTTP and WebSocket requests return 401, wrong Origin is rejected, a second Windows SID is rejected, and the bridge process dies on disconnect.
+
+**Exit:** one authenticated browser request reaches the real Windows bridge; negative tests pass on Windows 11. The current probe is not yet a pass because its browser WebSocket result has not been observed.
+
+## 2. Define authentication, session and TLS behavior
+
+- Keep Negotiate for Windows browser sessions where it succeeds. Investigate local, domain, Windows Hello and passwordless cases; record exact supported login paths. Do not introduce an account database or store passwords.
+- Replace the single-user process-SID restriction with a reviewed per-user token/process model before Windows Service hosting. Check caller SID on every channel and fail closed if token creation or impersonation fails.
+- Add session expiry, logout, WebSocket reauthentication policy, origin/CSRF checks and audit events. Bind loopback by default. Add local HTTPS with an explicit certificate and trust/rotation instructions; remote access remains disabled until reviewed TLS and scoped firewall configuration exist.
+
+**Exit:** unauthorized and cross-user requests fail, an authenticated browser session survives reconnect and expires, and Windows 11 security tests cover denial and cleanup. No service or remote listener is installed in this phase.
+
+## 3. Match the minimum `cockpit-ws` HTTP contract
+
+- Inventory the upstream shell's required requests: `/cockpit/login`, `/cockpit/socket`, `/cockpit/static/*`, package assets under `/cockpit/@localhost/`, and manifests. Implement only paths actually requested by the pinned shell; preserve MIME types, cache rules, CSP and traversal protection.
+- Serve the built upstream `base1` and `shell` assets. Expose a filtered Windows manifest containing only supported pages, with a machine-readable capability list. Do not serve Linux systemd pages as working features.
+- Run an upstream-browser contract test and compare responses against Cockpit 374. Maintain a route/response matrix in `docs/ws-compatibility.md`.
+
+**Exit:** the upstream shell loads through the Windows gateway with no missing critical assets, authenticated package/manifests requests work, and unsupported pages are absent from navigation.
+
+## 4. Bring up the bridge contract needed by the shell
+
+- Reuse upstream Python protocol/routing modules where portable; isolate `pwd`, `grp`, systemd, D-Bus, Unix sockets and `/proc` behind Windows adapters. Keep custom payloads versioned and reject unsupported channels explicitly.
+- Supply the shell's required host identity, user, manifest and session information. Evaluate each internal D-Bus call used by `pkg/shell` (`/config`, `/machines`, `/packages` and hostname lookup): implement a narrow Windows adapter or remove the dependency in a small shell patch. Do not emulate all systemd/D-Bus APIs.
+- Add contract fixtures from the pinned upstream frontend, including capability negotiation and channel lifecycle. Keep queue/frame limits and correct byte framing.
+
+**Exit:** the upstream shell reaches a stable local-host state without mock production data and without an elevated arbitrary command path.
+
+## 5. Add the first Windows page
+
+- Create a Windows overview package using upstream PatternFly components and shell navigation. Read hostname, OS, CPU count, total/available memory through the tested bridge path; then add real live CPU/RAM counters, disk/network inventory and a read-only service list as separate slices.
+- Use locale-independent structured Windows APIs. Gate every page/action with the capability manifest; show explicit unsupported states. Keep service controls, Event Log and terminal out of this read-only milestone.
+- Test Windows 11 and Server 2022/2025 when lab machines are available; include Turkish locale and standard-user denial cases. Continue Linux UI regression checks.
+
+**Exit (read-only MVP):** authenticated browser shows the upstream shell and a Windows overview with real host and live CPU/RAM data; unsupported Linux features are hidden; logout and denial tests pass.
+
+## Release boundary after the UI slice
+
+Windows Service hosting, self-contained .NET packaging, installer, signed artifacts, remote TLS access and privileged operations require separate security and upgrade/rollback review. The current local HTTP probe must never be treated as a deployable service.
+
+## Current evidence and immediate next work
+
+- P0 stdio bridge: 7 tests passed on Windows 11. Upstream shell bundle builds on Linux.
+- Windows gateway: .NET 10 build passed with zero warnings/errors; loopback binding, unauthenticated 401, and authenticated Edge `/health` 200 were observed.
+- Immediate next check: authenticated `/probe` WebSocket response on Windows 11. If it fails, fix the gateway/bridge boundary before implementing HTTP package routes or UI pages.
