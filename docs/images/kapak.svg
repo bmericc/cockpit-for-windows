@@ -13,8 +13,8 @@
   <rect x="70" y="80" width="8" height="200" rx="4" fill="url(#glow)"/>
 
   <text x="100" y="118" font-size="22" font-weight="600" fill="#7be7a2" letter-spacing="2">COCKPIT FOR WINDOWS</text>
-  <text x="100" y="185" font-size="52" font-weight="800" fill="#f8fafc">Windows bilgisayarlarımı</text>
-  <text x="100" y="250" font-size="52" font-weight="800" fill="#f8fafc">tarayıcıdan yönetiyorum</text>
+  <text x="100" y="185" font-size="52" font-weight="800" fill="#f8fafc">Windows bilgisayarlar için</text>
+  <text x="100" y="250" font-size="52" font-weight="800" fill="#f8fafc">Cockpit</text>
   <text x="100" y="300" font-size="22" fill="#abc4b1">Windows 10 ve 11 · PowerShell · Açık kaynak</text>
 
   <!-- PowerShell -->
