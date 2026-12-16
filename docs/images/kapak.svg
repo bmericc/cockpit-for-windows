@@ -13,17 +13,17 @@
   <rect x="70" y="80" width="8" height="200" rx="4" fill="url(#glow)"/>
 
   <text x="100" y="118" font-size="22" font-weight="600" fill="#7be7a2" letter-spacing="2">COCKPIT FOR WINDOWS</text>
-  <text x="100" y="185" font-size="52" font-weight="800" fill="#f8fafc">Windows bilgisayarlar için</text>
-  <text x="100" y="250" font-size="52" font-weight="800" fill="#f8fafc">Cockpit</text>
-  <text x="100" y="300" font-size="22" fill="#abc4b1">Windows 10 ve 11 · PowerShell · Açık kaynak</text>
+  <text x="100" y="185" font-size="52" font-weight="800" fill="#f8fafc">Windows bilgisayarları</text>
+  <text x="100" y="250" font-size="52" font-weight="800" fill="#f8fafc">yapay zekâya bağladım</text>
+  <text x="100" y="300" font-size="22" fill="#abc4b1">Windows 10 ve 11 · Cockpit MCP Gateway · Açık kaynak</text>
 
   <!-- PowerShell -->
   <g>
     <rect x="100" y="370" width="430" height="64" rx="18" fill="#075c33"/>
-    <text x="124" y="410" font-size="20" fill="#e8ffef">https://localhost:9090</text>
+    <text x="124" y="410" font-size="20" fill="#e8ffef">C: sürücüsünde ne kadar yer kaldı?</text>
     <rect x="100" y="452" width="520" height="96" rx="18" fill="#0d2017" stroke="#294435"/>
-    <text x="124" y="488" font-size="17" fill="#7be7a2" font-family="Consolas, monospace">PS> Get-Service Cockpit</text>
-    <text x="124" y="522" font-size="19" fill="#dcffe8">Durum: Running · Hizmet: Cockpit</text>
+    <text x="124" y="488" font-size="17" fill="#7be7a2" font-family="Consolas, monospace">Cockpit MCP Gateway</text>
+    <text x="124" y="522" font-size="19" fill="#dcffe8">C: sürücüsünde 33,8 GiB boş yer var.</text>
   </g>
 
   <!-- flow -->
