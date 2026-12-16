@@ -1,3 +1,0 @@
-Name: krb5-gssapi
-Description: Mock PC for krb5-gssapi
-Version: 1.18.2.fake

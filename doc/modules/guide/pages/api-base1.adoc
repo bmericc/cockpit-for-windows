@@ -1,3 +1,0 @@
-= API: base1
-
-This package contains basic support API available to other packages.

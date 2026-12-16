@@ -12,6 +12,20 @@ JS = (SYSTEM / 'windows.js').read_text(encoding='utf-8')
 
 
 class DashboardTests(unittest.TestCase):
+    def test_web_assets(self):
+        root = SYSTEM.parent.parent
+        manifest = json.loads((SYSTEM / 'manifest.json').read_text())
+        pages = [root / 'index.html', SYSTEM.parent / 'shell/index.html']
+        for section in ('menu', 'tools'):
+            pages.extend(SYSTEM / (name + '.html') for name in manifest[section])
+        # The gateway generates package translations and manifests at runtime.
+        dynamic = {'po.js', '../base1/po.js', '../manifests.js', '../manifests-i18n.js'}
+        for page in pages:
+            html = page.read_text(encoding='utf-8')
+            for asset in re.findall(r'(?:src|href)="([^"]+\.(?:css|js))"', html):
+                if asset not in dynamic:
+                    self.assertTrue((page.parent / asset).is_file(), (page.name, asset))
+
     @unittest.skipUnless(sys.platform == 'win32', 'requires Windows PowerShell')
     def test_terminal(self):
         script = (SYSTEM / 'windows-terminal.js').read_text(encoding='utf-8')

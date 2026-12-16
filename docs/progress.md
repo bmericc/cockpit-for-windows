@@ -103,3 +103,9 @@ Release ee67d33ee deployed and verified against 482 published files. Windows rep
 
 Based on 6199b3084. The original listener accepted IPv4 and IPv6 but returned an empty HTTP response. Trusting the existing development certificate for this user resolved the localhost certificate error (verified HTTPS 200). Locked build and 13 unit tests passed. An isolated loopback build on 19090 passed the IPv4/IPv6 redirect script, including path/query preservation, untrusted Host, methods, Authorization and Upgrade. Release published for win-x64. Certificate lifecycle remains a proposal.
 Deployed ff6892b1a through Launcher after checking the backup. All 482 published files matched SHA-256. IPv4 and IPv6 redirect checks passed on 9090. Curl followed one redirect to HTTPS 200 with verification enabled. Chrome displayed the localhost HTTPS login form. No authenticated actions performed.
+
+## 2026-12-16 — Windows repository cleanup
+
+- Verified remote tag `windows-before-cleanup-20261216` at `3266a3112`. Removed 1,348 tracked entries including Linux build, packaging, test and CI files, five submodule links and seven unused system assets. Added the Windows README. The resulting tree has 220 entries. Existing history, attribution, license texts, login, Shell and active Windows pages remain intact.
+- Exported the staged index to a fresh directory. Release build passed with zero warnings/errors, framework-dependent publish succeeded and all 190 web source files matched the published copies byte for byte. All 14 tests passed including the new page dependency check.
+- The unchanged Launcher deployment passed IPv4/IPv6 redirects and HTTPS 200. No new authenticated browser session or service actions. See the baseline tag for upstream build sources referenced in earlier entries.

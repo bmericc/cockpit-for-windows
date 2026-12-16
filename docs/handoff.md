@@ -4,6 +4,9 @@
 
 Windows 11 Pro build 26300, SDK 10.0.405. See [progress](progress.md) for deployment and test evidence.
 
+## Repository baseline
+The tag `windows-before-cleanup-20261216` pins `3266a3112` including upstream Linux sources, tooling and submodule revisions. Historical upstream paths refer to that tree. The Windows build uses checked-in assets. Keep the existing Launcher deployment until a new runtime test is requested.
+
 ## Windows test machine
 
 Use the working deployment in `%USERPROFILE%\OneDrive\Desktop\CockpitLauncher` under the test account. Launch `CockpitLauncher.exe` there and use **Gateway'i Başlat** if the gateway is stopped. Follow the [deployment checks](windows-development.md#launcher-test) before browser testing. Pulling and building the repository alone does not update this folder.
@@ -18,7 +21,7 @@ dotnet build src/windows/ws
 python -m unittest discover -s tests/windows -v
 ```
 
-Run all 13 tests (six Windows-only). Compare Logs with Get-WinEvent -LogName System -MaxEvents 50. Verify Terminal with Get-Date, a variable across commands, and Disconnect. Direct tests do not exercise the authenticated WebSocket.
+Run all 14 tests (six Windows-only). Compare Logs with Get-WinEvent -LogName System -MaxEvents 50. Verify Terminal with Get-Date, a variable across commands, and Disconnect. Direct tests do not exercise the authenticated WebSocket.
 
 ## Browser acceptance
 

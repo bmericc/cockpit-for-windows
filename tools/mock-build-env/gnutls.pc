@@ -1,3 +1,0 @@
-Name: GnuTLS
-Description: Mock PC for gnutls
-Version: 3.6.12.fake

@@ -1,3 +1,0 @@
-Name: krb5
-Description: Fake PC for krb5
-Version: 1.18.2.fake
