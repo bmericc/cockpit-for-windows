@@ -33,3 +33,4 @@ Run all 13 tests (six Windows-only). Compare Logs with Get-WinEvent -LogName Sys
 - On macOS, .NET SDK 10.0.100 built the gateway with zero warnings or errors. Seven tests passed and four skipped. Headless Chrome with fixtures checked rendering, filtering and cancellation.
 - The active path is `system/windows.js` → `cockpit.spawn` → authenticated `stream` → Windows PowerShell. The Python bridge runs separately. The test machine already has the Launcher executable. Its source was outside the feature commit.
 - The gateway listens on all interfaces. Use an isolated test environment. See [gateway coverage](ws-compatibility.md) for session and transport limitations.
+Deployment ee67d33ee is in place. Start the existing Launcher interactively after the cancelled launch, then verify localhost:9090.
