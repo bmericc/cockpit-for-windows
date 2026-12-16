@@ -24,3 +24,4 @@ The in-memory session retains the account password. Expiration is checked on tok
 See the [Windows handoff](handoff.md) for current verification status.
 
 The Windows Terminal page uses a persistent PowerShell process over a binary stream with line input. No PTY, full-screen programs or password prompts. Gateway startup no longer modifies desktop permissions. Cross-user and service-hosted spawning require separate validation.
+Login uses a local Windows icon. The gateway selects the classic window below Windows build 22000 and the square window otherwise.

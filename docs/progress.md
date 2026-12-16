@@ -109,3 +109,7 @@ Deployed ff6892b1a through Launcher after checking the backup. All 482 published
 - Verified remote tag `windows-before-cleanup-20261216` at `3266a3112`. Removed 1,348 tracked entries including Linux build, packaging, test and CI files, five submodule links and seven unused system assets. Added the Windows README. The resulting tree has 220 entries. Existing history, attribution, license texts, login, Shell and active Windows pages remain intact.
 - Exported the staged index to a fresh directory. Release build passed with zero warnings/errors, framework-dependent publish succeeded and all 190 web source files matched the published copies byte for byte. All 14 tests passed including the new page dependency check.
 - The unchanged Launcher deployment passed IPv4/IPv6 redirects and HTTPS 200. No new authenticated browser session or service actions. See the baseline tag for upstream build sources referenced in earlier entries.
+
+## 2026-12-16 — Login logo
+
+Based on e305fad13. Replaced the login heading with a local Windows SVG. Release build passed without warnings and all 14 tests passed. Backed up and updated login assets only. Chrome exposed the Windows image and login form on localhost, and the SVG returned HTTP 200. The running gateway binary is unchanged.

@@ -22,9 +22,10 @@ class DashboardTests(unittest.TestCase):
         dynamic = {'po.js', '../base1/po.js', '../manifests.js', '../manifests-i18n.js'}
         for page in pages:
             html = page.read_text(encoding='utf-8')
-            for asset in re.findall(r'(?:src|href)="([^"]+\.(?:css|js))"', html):
+            for asset in re.findall(r'(?:src|href)="([^"]+\.(?:css|js|svg))"', html):
                 if asset not in dynamic:
                     self.assertTrue((page.parent / asset).is_file(), (page.name, asset))
+        self.assertTrue((root / 'static/windows-classic.svg').is_file())
 
     @unittest.skipUnless(sys.platform == 'win32', 'requires Windows PowerShell')
     def test_terminal(self):

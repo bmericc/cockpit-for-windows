@@ -37,3 +37,4 @@ Run all 14 tests (six Windows-only). Compare Logs with Get-WinEvent -LogName Sys
 - The active path is `system/windows.js` → `cockpit.spawn` → authenticated `stream` → Windows PowerShell. The Python bridge runs separately. The test machine already has the Launcher executable. Its source was outside the feature commit.
 - The gateway listens on all interfaces. Use an isolated test environment. See [gateway coverage](ws-compatibility.md) for session and transport limitations.
 Launcher deployment ff6892b1a verified on 9090. Chrome followed HTTP to the trusted localhost HTTPS login page. Authenticated checks remain pending.
+Login assets updated on Windows 11. At the next full deployment, verify the classic logo on a pre-22000 host. The host-based rewrite is built but not installed in the current Launcher binary.

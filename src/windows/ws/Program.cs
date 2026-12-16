@@ -147,6 +147,11 @@ app.Use(async (context, next) =>
     // specific machine's bridge. This gateway only ever has one host
     // ("localhost"), so the rewrite is just dropping that segment.
     var path = context.Request.Path.Value ?? "";
+    // Pick the host's logo family, independent of the browser's operating system.
+    if (path.Equals("/static/windows.svg", StringComparison.OrdinalIgnoreCase) &&
+        !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        context.Request.Path = "/static/windows-classic.svg";
+
     if (path.StartsWith("/@", StringComparison.Ordinal))
     {
         var afterHost = path.IndexOf('/', 2);
