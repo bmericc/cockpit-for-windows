@@ -122,3 +122,8 @@ Based on b25142ce4. Release build and 14 tests passed. An isolated Gateway on lo
 
 - Based on d876128d0. The bundled client unwraps reply[0] before destructuring [user]. Fixed GetAll to return the dictionary inside a tuple. An isolated build checked the serialized result with a synthetic Turkish username. No upstream JS changes.
 - Release build passed without warnings. All 14 discovery tests passed. Verified 486 backup files and all 467 published files. The live Launcher passed the new base1 locale check (Turkish, English, unknown and missing cookie) and HTTPS redirects on both IP families. The live login page reports Windows 11 Pro. These HTTP checks do not cover a signed-in Shell reload.
+
+## 2026-12-16 — Turkish Windows UI and SSH keys
+
+- Based on fb22829af. User reported the page returned after the user tuple fix. Added Turkish labels for navigation, login, Windows pages and the SSH dialog. The SSH menu opens a read-only Windows public-key inventory instead of launching Unix scripts. No service state changes.
+- Release build and 15 tests passed including a temporary public-key fixture. Node fixtures checked both service languages and the Turkish empty SSH dialog. Backed up and verified 11 deployed UI files. Authenticated browser confirmation pending.

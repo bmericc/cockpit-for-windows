@@ -12,6 +12,30 @@ JS = (SYSTEM / 'windows.js').read_text(encoding='utf-8')
 
 
 class DashboardTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'win32', 'requires Windows PowerShell')
+    def test_ssh_public_inventory(self):
+        import tempfile
+        import base64
+        import hashlib
+
+        script = (SYSTEM / 'windows-ssh.js').read_text(encoding='utf-8')
+        command = re.search(r'const inventory = `([^`]+)`;', script).group(1).replace('\\\\', '\\')
+        with tempfile.TemporaryDirectory() as temp:
+            profile = Path(temp)
+            folder = profile / '.ssh'
+            folder.mkdir()
+            (folder / 'other').write_text('ignored')
+            (folder / 'example.pub').write_text('ssh-ed25519 YWJj test')
+            (folder / 'invalid.pub').write_text('invalid')
+            command = command.replace("[Environment]::GetFolderPath('UserProfile')",
+                                      "'" + temp.replace("'", "''") + "'")
+            data = json.loads(subprocess.check_output(
+                ['powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
+                timeout=20).decode('utf-8-sig'))
+            digest = base64.b64encode(hashlib.sha256(b'abc').digest()).decode().rstrip('=')
+            self.assertEqual(data['keys'], [{'name': 'example.pub', 'fingerprint': 'SHA256:' + digest},
+                                            {'name': 'invalid.pub', 'fingerprint': None}])
+
     def test_web_assets(self):
         root = SYSTEM.parent.parent
         manifest = json.loads((SYSTEM / 'manifest.json').read_text())

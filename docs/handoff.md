@@ -21,7 +21,7 @@ dotnet build src/windows/ws
 python -m unittest discover -s tests/windows -v
 ```
 
-Run all 14 tests (six Windows-only). Compare Logs with Get-WinEvent -LogName System -MaxEvents 50. Verify Terminal with Get-Date, a variable across commands, and Disconnect. Direct tests do not exercise the authenticated WebSocket.
+Run all 15 tests (seven Windows-only). Compare Logs with Get-WinEvent -LogName System -MaxEvents 50. Verify Terminal with Get-Date, a variable across commands, and Disconnect. Direct tests do not exercise the authenticated WebSocket.
 
 ## Browser acceptance
 
@@ -38,4 +38,4 @@ Run all 14 tests (six Windows-only). Compare Logs with Get-WinEvent -LogName Sys
 - The gateway listens on all interfaces. Use an isolated test environment. See [gateway coverage](ws-compatibility.md) for session and transport limitations.
 Launcher deployment ff6892b1a verified on 9090. Chrome followed HTTP to the trusted localhost HTTPS login page. Authenticated checks remain pending.
 Login assets updated on Windows 11. At the next full deployment, verify the classic logo on a pre-22000 host. The host-based rewrite is built but not installed in the current Launcher binary.
-The Launcher now runs the rebuilt gateway with Windows edition detection, nested /user reply and CockpitLang catalog selection. Check Turkish Shell reload after sign-in. Windows-specific page strings remain English.
+The Launcher now runs the rebuilt gateway with Windows edition detection, nested /user reply and CockpitLang catalog selection. Check Turkish Shell reload after sign-in. Verify the Turkish navigation and read-only SSH keys dialog after Gateway restart. Login and Shell HTML are cached at startup.

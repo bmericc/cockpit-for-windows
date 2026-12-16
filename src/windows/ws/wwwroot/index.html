@@ -13,6 +13,7 @@
 
 <head>
   <title>Windows</title>
+  <script src="static/windows-i18n.js"></script>
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex" />
@@ -86,15 +87,15 @@
           credentials: 'same-origin',
         });
       } catch (networkError) {
-        showError('Could not reach the gateway: ' + networkError.message);
+        showError(windowsText('Could not reach the gateway') + ': ' + networkError.message);
         return;
       }
       if (response.status === 429) {
-        showError('Too many attempts. Wait and try again.');
+        showError(windowsText('Too many attempts. Wait and try again.'));
         return;
       }
       if (!response.ok) {
-        showError('Wrong user name or password');
+        showError(windowsText('Wrong user name or password'));
         return;
       }
       location.href = '/system';

@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+(() => {
+    const turkish = /(?:^|;\s*)CockpitLang=tr(?:[-_]tr)?(?:;|$)/i.test(document.cookie);
+    const messages = {
+        'User name': 'Kullanıcı adı', Password: 'Parola', 'Log in': 'Oturum aç',
+        'Could not reach the gateway': 'Ağ geçidine ulaşılamadı',
+        'Too many attempts. Wait and try again.': 'Çok fazla deneme yapıldı. Bekleyip tekrar deneyin.',
+        'Wrong user name or password': 'Kullanıcı adı veya parola yanlış',
+        Overview: 'Genel bakış', Services: 'Hizmetler', Logs: 'Günlükler', Terminal: 'Uçbirim',
+        CPU: 'İşlemci', Memory: 'Bellek', Disk: 'Disk', Network: 'Ağ',
+        'Processor time': 'İşlemci süresi', Read: 'Okuma', Write: 'Yazma', In: 'Gelen', Out: 'Giden',
+        'System information': 'Sistem bilgileri', Uptime: 'Çalışma süresi',
+        'System information unavailable.': 'Sistem bilgileri alınamadı.',
+        'Waiting for data': 'Veri bekleniyor', 'Loading…': 'Yükleniyor…',
+        Host: 'Bilgisayar adı', Build: 'Derleme', Domain: 'Etki alanı', Processor: 'İşlemci',
+        d: ' gün', h: ' sa', m: ' dk', Refresh: 'Yenile', Updated: 'Son güncelleme',
+        'Refresh failed': 'Yenileme başarısız', 'Filter services': 'Hizmetleri filtrele',
+        Service: 'Hizmet', Status: 'Durum', Action: 'İşlem', Running: 'Çalışıyor',
+        Stopped: 'Durduruldu', Paused: 'Duraklatıldı', StartPending: 'Başlatılıyor',
+        StopPending: 'Durduruluyor', PausePending: 'Duraklatılıyor', ContinuePending: 'Sürdürülüyor',
+        Start: 'Başlat', Stop: 'Durdur', 'Request completed': 'İstek tamamlandı',
+        'System · Latest 50 events': 'Sistem · Son 50 olay', 'Filter events': 'Olayları filtrele',
+        Time: 'Zaman', Level: 'Düzey', Source: 'Kaynak', ID: 'Kimlik', Message: 'İleti',
+        Clear: 'Temizle', Connect: 'Bağlan', Disconnect: 'Bağlantıyı kes', Run: 'Çalıştır',
+        'Connecting…': 'Bağlanıyor…', Disconnected: 'Bağlantı kesildi', 'PowerShell output': 'PowerShell çıktısı',
+        'Single-line commands only. Disconnect ends the session. Full-screen programs and password prompts are unsupported.':
+            'Yalnızca tek satırlı komutlar desteklenir. Bağlantıyı kesmek oturumu kapatır. Tam ekran programlar ve parola istemleri desteklenmez.',
+        'SSH keys': 'SSH anahtarları', 'Public keys': 'Açık anahtarlar', Close: 'Kapat',
+        'No public keys found.': 'Açık anahtar bulunamadı.', 'Invalid public key': 'Geçersiz açık anahtar',
+        'Not installed': 'Kurulu değil', 'Unable to list SSH keys': 'SSH anahtarları listelenemedi',
+        'Read-only view of .pub files in your Windows profile.': 'Windows profilinizdeki .pub dosyaları salt okunur olarak gösterilir.',
+    };
+    const t = text => turkish && Object.hasOwn(messages, text) ? messages[text] : text;
+    window.windowsText = t;
+    if (!turkish) return;
+    document.documentElement.lang = 'tr';
+    document.title = t(document.title);
+    if (window.cockpit)
+        cockpit.locale(Object.fromEntries(Object.entries(messages).map(([key, value]) => [key, [null, value]])));
+    document.addEventListener('DOMContentLoaded', () => {
+        for (const item of document.querySelectorAll('#login-form label, #login-button-text, #terminal h1, #terminal button, #terminal small'))
+            item.textContent = t(item.textContent);
+        if (document.querySelector('#terminal #output'))
+            document.getElementById('output').setAttribute('aria-label', t('PowerShell output'));
+    });
+})();

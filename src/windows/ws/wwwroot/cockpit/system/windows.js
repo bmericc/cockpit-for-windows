@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 (function windowsPanel(){
     const get = id => document.getElementById(id);
+    const t = window.windowsText;
     const overview = get('overview');
     const logs = get('logs');
     const root = overview || logs || get('services');
@@ -138,22 +139,22 @@
 
     function renderMetrics(m) {
         const memory = 100 * m.used / m.total;
-        plot(0, m.cpu == null ? '—' : m.cpu + '%', 'Processor time', m.cpu);
+        plot(0, m.cpu == null ? '—' : m.cpu + '%', t('Processor time'), m.cpu);
         plot(1, memory.toFixed(1) + '%', (m.used / 1048576).toFixed(1) + ' / ' +
             (m.total / 1048576).toFixed(1) + ' GiB', memory);
-        plot(2, 'Read ' + rate(m.read), 'Write ' + rate(m.write), m.read, m.write);
-        plot(3, 'In ' + rate(m.receive), 'Out ' + rate(m.send), m.receive, m.send);
-        get('uptime').textContent = Math.floor(m.uptime / 1440) + 'd ' +
-            Math.floor(m.uptime / 60) % 24 + 'h ' + m.uptime % 60 + 'm';
+        plot(2, t('Read') + ' ' + rate(m.read), t('Write') + ' ' + rate(m.write), m.read, m.write);
+        plot(3, t('In') + ' ' + rate(m.receive), t('Out') + ' ' + rate(m.send), m.receive, m.send);
+        get('uptime').textContent = Math.floor(m.uptime / 1440) + t('d') + ' ' +
+            Math.floor(m.uptime / 60) % 24 + t('h') + ' ' + m.uptime % 60 + t('m');
     }
 
     async function loadInventory() {
         try {
             const info = await query(inventory);
             get('facts').replaceChildren(...Object.entries(info).flatMap(([key, value]) =>
-                [node('dt', key), node('dd', value || '—')]));
+                [node('dt', t(key)), node('dd', value || '—')]));
         } catch (error) {
-            get('facts').textContent = 'System information unavailable. ' + error.message;
+            get('facts').textContent = t('System information unavailable.') + ' ' + error.message;
         }
     }
 
@@ -163,7 +164,7 @@
 
     function renderServices() {
         const filter = get('filter').value.toLowerCase();
-        const rows = services.filter(s => [s.name, s.label, s.status].some(v => v.toLowerCase().includes(filter)));
+        const rows = services.filter(s => [s.name, s.label, s.status, t(s.status)].some(v => v.toLowerCase().includes(filter)));
         get('count').textContent = rows.length + ' / ' + services.length;
         get('rows').replaceChildren(...rows.map(s => {
             const row = node('tr', '');
@@ -172,24 +173,24 @@
             const cell = node('td', '');
             const action = s.status === 'Stopped' ? 'Start' : s.status === 'Running' && s.canStop ? 'Stop' : null;
             if (action) {
-                const button = node('button', action);
+                const button = node('button', t(action));
                 button.disabled = busy;
                 button.onclick = () => changeService(s, action);
                 cell.append(button);
             }
-            row.append(label, node('td', s.status), cell);
+            row.append(label, node('td', t(s.status)), cell);
             return row;
         }));
     }
 
     async function changeService(service, action) {
-        if (busy || !confirm(action + ' ' + service.label + ' (' + service.name + ')?')) return;
+        if (busy || !confirm(t(action) + ' ' + service.label + ' (' + service.name + ')?')) return;
         busy = true;
         renderServices();
-        get('operation').textContent = action + ' · ' + service.name + '…';
+        get('operation').textContent = t(action) + ' · ' + service.name + '…';
         try {
             await query(serviceCommand(service.name, action));
-            get('operation').textContent = service.name + ' · Request completed';
+            get('operation').textContent = service.name + ' · ' + t('Request completed');
         } catch (error) {
             get('operation').textContent = service.name + ' · ' + error.message;
         } finally {
@@ -207,9 +208,9 @@
             if (overview) renderMetrics(await query(metrics));
             else if (logs) events = await query(eventList);
             else services = await query(serviceList);
-            get('updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+            get('updated').textContent = t('Updated') + ' ' + new Date().toLocaleTimeString();
         } catch (error) {
-            get('updated').textContent = 'Refresh failed · ' + error.message;
+            get('updated').textContent = t('Refresh failed') + ' · ' + error.message;
         } finally {
             busy = false;
             get('refresh').disabled = false;
@@ -221,24 +222,24 @@
 
     root.className = 'windows';
     root.innerHTML = `
-        <header><h1>${overview ? 'Overview' : logs ? 'Logs' : 'Services'}</h1>
-        <span role="status" id="updated">Loading…</span><button id="refresh">Refresh</button></header>
+        <header><h1>${t(overview ? 'Overview' : logs ? 'Logs' : 'Services')}</h1>
+        <span role="status" id="updated">${t('Loading…')}</span><button id="refresh">${t('Refresh')}</button></header>
     ` + (overview ? `
         <div class="metrics">${cards.map((name, i) => `
-            <section id="metric${i}"><h2>${name}</h2><strong>—</strong><small>Waiting for data</small>
+            <section id="metric${i}"><h2>${t(name)}</h2><strong>—</strong><small>${t('Waiting for data')}</small>
             <canvas width="600" height="120" aria-hidden="true"></canvas></section>`).join('')}</div>
-        <section><h2>System information</h2><dl><dt>Uptime</dt><dd id="uptime">—</dd></dl>
-        <dl id="facts">Loading…</dl></section>
+        <section><h2>${t('System information')}</h2><dl><dt>${t('Uptime')}</dt><dd id="uptime">—</dd></dl>
+        <dl id="facts">${t('Loading…')}</dl></section>
     ` : logs ? `
-        <section><h2>System · Latest 50 events</h2>
-        <input type="search" id="filter" placeholder="Filter events" aria-label="Filter events">
+        <section><h2>${t('System · Latest 50 events')}</h2>
+        <input type="search" id="filter" placeholder="${t('Filter events')}" aria-label="${t('Filter events')}">
         <span id="count"></span>
-        <table><thead><tr><th>Time</th><th>Level</th><th>Source</th><th>ID</th><th>Message</th></tr></thead>
+        <table><thead><tr><th>${t('Time')}</th><th>${t('Level')}</th><th>${t('Source')}</th><th>${t('ID')}</th><th>${t('Message')}</th></tr></thead>
         <tbody id="rows"></tbody></table></section>
     ` : `
-        <section><input type="search" id="filter" placeholder="Filter services" aria-label="Filter services">
+        <section><input type="search" id="filter" placeholder="${t('Filter services')}" aria-label="${t('Filter services')}">
         <span id="count"></span><p id="operation" role="status"></p>
-        <table><thead><tr><th>Service</th><th>Status</th><th>Action</th></tr></thead>
+        <table><thead><tr><th>${t('Service')}</th><th>${t('Status')}</th><th>${t('Action')}</th></tr></thead>
         <tbody id="rows"></tbody></table></section>
     `);
     if (overview) loadInventory();

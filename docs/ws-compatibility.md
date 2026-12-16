@@ -27,4 +27,4 @@ The Windows Terminal page uses a persistent PowerShell process over a binary str
 Login uses a local Windows icon. The gateway selects the classic window below Windows build 22000 and the square window otherwise.
 The login page displays the host Windows edition before authentication, falling back to Windows if the branding API is unavailable.
 
-The internal /user GetAll reply contains one output tuple with a property dictionary. Shell and base1 select packaged translations using CockpitLang with regional and base-language fallback. Windows-specific page content is still English.
+The internal /user GetAll reply contains one output tuple with a property dictionary. Shell and base1 select packaged translations using CockpitLang with regional and base-language fallback. Login, menu and Windows pages include Turkish labels for CockpitLang=tr-tr. Native messages and event content retain their source language. The SSH keys dialog lists public key file names and SHA256 fingerprints from the signed-in Windows profile plus ssh-agent status. No private key management or agent control.

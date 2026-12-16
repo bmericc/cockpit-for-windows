@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 (() => {
     const get = id => document.getElementById(id);
+    const t = window.windowsText;
     const input = get('command');
     const output = get('output');
     const shell = `
@@ -23,8 +24,8 @@
         const decoder = new TextDecoder();
         channel = cockpit.channel({ payload: 'stream', binary: true,
             spawn: ['powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', shell] });
-        get('toggle').textContent = 'Disconnect';
-        get('state').textContent = 'Connecting…';
+        get('toggle').textContent = t('Disconnect');
+        get('state').textContent = t('Connecting…');
         channel.addEventListener('message', (_, bytes) => {
             if (input.disabled) {
                 input.disabled = get('run').disabled = false;
@@ -38,8 +39,8 @@
             channel = null;
             input.value = '';
             input.disabled = get('run').disabled = true;
-            get('toggle').textContent = 'Connect';
-            get('state').textContent = info.message || info.problem || 'Disconnected';
+            get('toggle').textContent = t('Connect');
+            get('state').textContent = info.message || info.problem || t('Disconnected');
         });
     }
     get('prompt').onsubmit = event => {
