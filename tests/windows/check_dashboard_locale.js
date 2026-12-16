@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Run with node tests/windows/check_dashboard_locale.js. No live host required.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '../../src/windows/ws/wwwroot');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const panel = read('cockpit/system/windows.js');
+const locale = read('static/windows-i18n.js');
+for (const [id, en, tr] of [['overview', 'Overview', 'Genel bakış'],
+                            ['services', 'Services', 'Hizmetler'], ['logs', 'Logs', 'Günlükler']]) {
+    for (const mode of ['absent', 'invalid', 'blocked', 'english', 'turkish']) {
+        const elements = { [id]: {}, refresh: {}, filter: {} };
+        const context = vm.createContext({
+            window: { windowsText: mode === 'invalid' ? {} : undefined },
+            document: {
+                get cookie() {
+                    if (mode === 'blocked') throw new Error('Cookies unavailable');
+                    return mode === 'turkish' ? 'CockpitLang=tr-tr' : '';
+                },
+                documentElement: {}, title: en, hidden: true,
+                getElementById: key => elements[key], addEventListener() {},
+            },
+            cockpit: { addEventListener() {}, locale() {}, spawn: () => new Promise(() => {}) },
+            clearTimeout() {}, setTimeout() {},
+        });
+        if (mode !== 'absent' && mode !== 'invalid') vm.runInContext(locale, context);
+        vm.runInContext(panel, context);
+        assert.ok(elements[id].innerHTML.includes('<h1>' + (mode === 'turkish' ? tr : en) + '</h1>'), id + mode);
+    }
+}
+console.log('Dashboard locale checks passed');

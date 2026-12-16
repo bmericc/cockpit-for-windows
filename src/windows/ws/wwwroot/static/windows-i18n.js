@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 (() => {
-    const turkish = /(?:^|;\s*)CockpitLang=tr(?:[-_]tr)?(?:;|$)/i.test(document.cookie);
+    let turkish = false;
+    try {
+        turkish = /(?:^|;\s*)CockpitLang=tr(?:[-_]tr)?(?:;|$)/i.test(document.cookie);
+    } catch {
+        // Cookie access can be blocked in an embedded frame.
+        turkish = window.cockpit?.language === 'tr';
+    }
     const messages = {
         'User name': 'Kullanıcı adı', Password: 'Parola', 'Log in': 'Oturum aç',
         'Could not reach the gateway': 'Ağ geçidine ulaşılamadı',

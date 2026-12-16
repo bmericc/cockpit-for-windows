@@ -48,7 +48,8 @@ class DashboardTests(unittest.TestCase):
             html = page.read_text(encoding='utf-8')
             for asset in re.findall(r'(?:src|href)="([^"]+\.(?:css|js|svg))"', html):
                 if asset not in dynamic:
-                    self.assertTrue((page.parent / asset).is_file(), (page.name, asset))
+                    base = root if asset.startswith('/') else page.parent
+                    self.assertTrue((base / asset.lstrip('/')).is_file(), (page.name, asset))
         self.assertTrue((root / 'static/windows-classic.svg').is_file())
 
     @unittest.skipUnless(sys.platform == 'win32', 'requires Windows PowerShell')

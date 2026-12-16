@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 (function windowsPanel(){
     const get = id => document.getElementById(id);
-    const t = window.windowsText;
+    const t = typeof window.windowsText === 'function' ? window.windowsText : text => text;
     const overview = get('overview');
     const logs = get('logs');
     const root = overview || logs || get('services');

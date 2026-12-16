@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 (() => {
     const get = id => document.getElementById(id);
-    const t = window.windowsText;
+    const t = typeof window.windowsText === 'function' ? window.windowsText : text => text;
     const input = get('command');
     const output = get('output');
     const shell = `

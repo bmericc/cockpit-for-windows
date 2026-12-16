@@ -39,3 +39,4 @@ Run all 15 tests (seven Windows-only). Compare Logs with Get-WinEvent -LogName S
 Launcher deployment ff6892b1a verified on 9090. Chrome followed HTTP to the trusted localhost HTTPS login page. Authenticated checks remain pending.
 Login assets updated on Windows 11. At the next full deployment, verify the classic logo on a pre-22000 host. The host-based rewrite is built but not installed in the current Launcher binary.
 The Launcher now runs the rebuilt gateway with Windows edition detection, nested /user reply and CockpitLang catalog selection. Check Turkish Shell reload after sign-in. Verify the Turkish navigation and read-only SSH keys dialog after Gateway restart. Login and Shell HTML are cached at startup.
+Dashboard fallback deployed over the existing Launcher. Check the authenticated LAN browser after a hard refresh for Turkish labels and live data. Run node tests/windows/check_dashboard_locale.js for offline regression coverage.

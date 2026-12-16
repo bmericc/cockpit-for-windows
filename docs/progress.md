@@ -127,3 +127,7 @@ Based on b25142ce4. Release build and 14 tests passed. An isolated Gateway on lo
 
 - Based on fb22829af. User reported the page returned after the user tuple fix. Added Turkish labels for navigation, login, Windows pages and the SSH dialog. The SSH menu opens a read-only Windows public-key inventory instead of launching Unix scripts. No service state changes.
 - Release build and 15 tests passed including a temporary public-key fixture. Node fixtures checked both service languages and the Turkish empty SSH dialog. Backed up and verified 11 deployed UI files. Authenticated browser confirmation pending.
+
+## 2026-12-16 — Dashboard startup fallback
+
+Based on 4151af254. The reported windowsPanel crash occurred when the translation helper was not callable. Load the shared script before page scripts and fall back to English if absent. Release build, 15 tests and node tests/windows/check_dashboard_locale.js passed. Verified eight served files after backup and deployment. Chrome showed Overview and metric cards without console errors on the direct localhost frame. Without a signed-in session, the data connection closed as expected. The reported LAN browser and its language preference still need confirmation.

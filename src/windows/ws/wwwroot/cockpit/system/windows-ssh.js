@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // The upstream credentials dialog expects /bin/sh and a Unix agent socket.
 (() => {
-    const t = window.windowsText;
+    const t = typeof window.windowsText === 'function' ? window.windowsText : text => text;
     const inventory = `
         $ErrorActionPreference = 'Stop'
         [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
