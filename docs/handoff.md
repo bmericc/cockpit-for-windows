@@ -2,7 +2,7 @@
 
 [v0.1.2](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.2) published at 05cc9c8a9. [Installer run](https://github.com/bmericc/cockpit-for-windows/actions/runs/49818478114) passed. The downloaded x64 MSI matched the SHA-256 file and reported ProductVersion 0.1.2. Next, verify the v0.1.1 to v0.1.2 upgrade on a disposable test host.
 
-**Dependabot** — `.github/dependabot.yml` tracks NuGet (`src/windows/ws`) and GitHub Actions monthly, grouped. Delete the stale `dependabot/npm_and_yarn/eslint-*` and `stylelint-*` branches from a machine with push access. Confirm the first Dependabot run after merge.
+**Dependabot** — `.github/dependabot.yml` tracks NuGet (`src/windows/ws`) and GitHub Actions monthly, grouped. Delete the stale `dependabot/npm_and_yarn/eslint-*` and `stylelint-*` branches from a machine with push access. Confirm the first Dependabot run after merge. `.gitguardian.yaml` excludes `tests/windows/**` from GitGuardian; old incidents need closing in its dashboard.
 
 **After f66c78c8b** — Both test hosts run the v0.1.1 MSI with newer web assets. Overview reads the installed service product version and the first eight SHA-256 digits of the installed windows.js. This file fingerprint can vary with line endings. Check the version under Overview after refreshing an existing tab. The Windows script updates only the cached localhost system menu before Shell starts. Keep the upstream bundle unchanged.
 

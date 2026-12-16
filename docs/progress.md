@@ -179,3 +179,5 @@ Before tagging, authenticated Chrome showed v0.1.1 and web fingerprint c6308e89 
 ## Dependabot for the Windows port
 
 Added `.github/dependabot.yml`: monthly, grouped updates for NuGet (`src/windows/ws`) and GitHub Actions only. The three open npm/lint PRs inherited from upstream were closed earlier; two stale `dependabot/npm_and_yarn/*` branches remain and need deletion with a normal git push. Config validated as YAML only; Dependabot has not run yet. First run will show on the repository Insights > Dependency graph > Dependabot page.
+
+Added `.gitguardian.yaml` to exclude `tests/windows/**` from GitGuardian secret scanning (fake test credentials). It takes effect for new scans after merge to main. Existing incidents stay open in the GitGuardian dashboard and must be resolved there. Not verified against a live scan.
