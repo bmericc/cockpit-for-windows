@@ -149,12 +149,19 @@ class DashboardTests(unittest.TestCase):
             $obj
         }
         """
-        data = self.query('metrics', stub + fake, {
+        replacements = {
             '[Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()': '@($interface)',
             '[Diagnostics.PerformanceCounter]::new($category, $name, \'_Total\', $true)': 'New-TestCounter $name',
             '[Diagnostics.Stopwatch]::StartNew()': '[pscustomobject]@{Elapsed=@{TotalSeconds=2}}',
-        })
+        }
+        data = self.query('metrics', stub + fake, replacements)
         self.assertEqual([data[k] for k in ('read', 'write', 'receive', 'send')], [123, 456, 500, 1000])
+        packet_fixture = fake.replace('BytesReceived=1000*$this.count; BytesSent=2000*$this.count',
+                                      'BytesReceived=0; BytesSent=0; UnicastPacketsReceived=8*$this.count; '
+                                      'UnicastPacketsSent=4*$this.count')
+        data = self.query('metrics', stub + packet_fixture, replacements)
+        self.assertTrue(data['packets'])
+        self.assertEqual((data['receive'], data['send']), (4, 2))
 
     @unittest.skipUnless(sys.platform == 'win32', 'requires Windows PowerShell')
     def test_devices(self):

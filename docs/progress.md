@@ -156,3 +156,8 @@ After 2fd361a18, isolated optional counter queries and added a CPU fallback. All
 
 Authenticated Chrome on Windows 10 Pro 19045 showed CPU and memory after the CPU fix, with missing disk and network rates. Added two read-only pages and independent fallback paths. Local Release build succeeded. Native queries listed one volume, one drive and seven non-loopback interfaces. Forced missing CIM performance classes produced nonzero disk rates. Network counters on the development host remained zero during a transfer. Deterministic fixtures verify rate math and unavailable counters. SSH public key rejected, no new deployment or remote service restart.
 All 17 Python tests and Node locale checks passed locally.
+
+## Windows 10 live checks after fd4d28b02
+
+SSH key authentication succeeded. Backed up 195 web files, verified the update archive and six copied files, restarted only Cockpit and verified both menu entries and HTTP 200 responses. Windows 10 Pro 19045 reported Invalid class for the CPU, physical disk and network formatted counters. Direct disk counters worked. Both netstat and interface statistics returned zero byte totals despite rising packet counts. Added explicit packet units for these adapters and reset chart history when units change. Two native runs took 11.8 and 12.4 seconds for metrics and returned disk writes and nonzero incoming packets/s. Inventory found one disk, one volume and eight interfaces. Local Python suite (17 tests) and Node locale tests passed.
+Authenticated Chrome confirmed two Overview samples with changing CPU, memory, disk and packet rates. Storage showed NTFS usage, one QEMU disk and three partitions. Networking listed eight adapters including two active gigabit links with packet totals.

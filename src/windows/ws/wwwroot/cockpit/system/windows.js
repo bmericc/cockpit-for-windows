@@ -102,6 +102,9 @@
                 foreach ($counter in $counters) { $counter.Dispose() }
             }
         }
+        $hasBytes = $false
+        $hasPackets = $false
+        $inPackets = $outPackets = 0
         foreach ($adapter in $adapters) {
             try {
                 $after = $adapter.nic.GetIPStatistics()
@@ -109,9 +112,24 @@
                 $rx = $after.BytesReceived - $adapter.before.BytesReceived
                 $tx = $after.BytesSent - $adapter.before.BytesSent
                 if ($rx -lt 0 -or $tx -lt 0 -or $seconds -le 0) { continue }
+                if ($after.BytesReceived -or $after.BytesSent) { $hasBytes = $true }
+                $inCount = $after.UnicastPacketsReceived + $after.NonUnicastPacketsReceived
+                $outCount = $after.UnicastPacketsSent + $after.NonUnicastPacketsSent
+                $inDelta = $inCount - $adapter.before.UnicastPacketsReceived - $adapter.before.NonUnicastPacketsReceived
+                $outDelta = $outCount - $adapter.before.UnicastPacketsSent - $adapter.before.NonUnicastPacketsSent
+                if (($inCount -or $outCount) -and $inDelta -ge 0 -and $outDelta -ge 0) {
+                    $hasPackets = $true
+                    $inPackets += $inDelta / $seconds
+                    $outPackets += $outDelta / $seconds
+                }
                 $result.receive += $rx / $seconds
                 $result.send += $tx / $seconds
             } catch { continue }
+        }
+        if (!$hasBytes -and $hasPackets) {
+            $result.packets = $true
+            $result.receive = $inPackets
+            $result.send = $outPackets
         }
     `;
 
@@ -141,6 +159,8 @@
                     dns = ($ip.DnsAddresses | ForEach-Object { $_.IPAddressToString }) -join ', '
                     received = $stats.BytesReceived
                     sent = $stats.BytesSent
+                    packetsIn = $stats.UnicastPacketsReceived + $stats.NonUnicastPacketsReceived
+                    packetsOut = $stats.UnicastPacketsSent + $stats.NonUnicastPacketsSent
                 }
             })
     `;
@@ -237,13 +257,17 @@
         });
     }
 
+    let packetMode = false;
     function renderMetrics(m) {
         const memory = 100 * m.used / m.total;
         plot(0, m.cpu == null ? '—' : m.cpu + '%', t('Processor time'), m.cpu);
         plot(1, memory.toFixed(1) + '%', (m.used / 1048576).toFixed(1) + ' / ' +
             (m.total / 1048576).toFixed(1) + ' GiB', memory);
         plot(2, t('Read') + ' ' + rate(m.read), t('Write') + ' ' + rate(m.write), m.read, m.write);
-        plot(3, t('In') + ' ' + rate(m.receive), t('Out') + ' ' + rate(m.send), m.receive, m.send);
+        if (packetMode !== Boolean(m.packets)) samples[3].length = 0;
+        packetMode = Boolean(m.packets);
+        const networkRate = packetMode ? n => n.toFixed(1) + ' ' + t('packets/s') : rate;
+        plot(3, t('In') + ' ' + networkRate(m.receive), t('Out') + ' ' + networkRate(m.send), m.receive, m.send);
         get('uptime').textContent = Math.floor(m.uptime / 1440) + t('d') + ' ' +
             Math.floor(m.uptime / 60) % 24 + t('h') + ' ' + m.uptime % 60 + t('m');
     }
@@ -356,10 +380,16 @@
             target.replaceChildren(
                 deviceTable('Interfaces', ['Interface', 'Status', 'Link speed', 'Received', 'Sent'],
                     data.map(n => [n.name, t(n.status), n.status === 'Up' && n.speed > 0
-                        ? n.speed / 1e6 + ' Mbps' : '—', bytes(n.received), bytes(n.sent)])),
+                        ? n.speed / 1e6 + ' Mbps' : '—', traffic(n, true), traffic(n, false)])),
                 deviceTable('Addresses', ['Interface', 'Addresses', 'Gateway', 'DNS'],
                     data.map(n => [n.name, n.addresses, n.gateway, n.dns])));
         }
+    }
+
+    function traffic(n, incoming) {
+        if (!n.received && !n.sent && (n.packetsIn || n.packetsOut))
+            return (incoming ? n.packetsIn : n.packetsOut).toLocaleString() + ' ' + t('packets');
+        return bytes(incoming ? n.received : n.sent);
     }
 
     async function refresh() {

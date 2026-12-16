@@ -20,6 +20,7 @@
         Interfaces: 'Arayüzler', Interface: 'Arayüz', Addresses: 'Adresler',
         Gateway: 'Ağ geçidi', 'Link speed': 'Bağlantı hızı', Received: 'Alınan', Sent: 'Gönderilen',
         Up: 'Bağlı', Down: 'Bağlı değil', 'No data': 'Veri yok',
+        'packets/s': 'paket/sn', packets: 'paket',
         'Processor time': 'İşlemci süresi', Read: 'Okuma', Write: 'Yazma', In: 'Gelen', Out: 'Giden',
         'System information': 'Sistem bilgileri', Uptime: 'Çalışma süresi',
         'System information unavailable.': 'Sistem bilgileri alınamadı.',
