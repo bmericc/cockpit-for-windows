@@ -28,3 +28,5 @@ Login uses a local Windows icon. The gateway selects the classic window below Wi
 The login page displays the host Windows edition before authentication, falling back to Windows if the branding API is unavailable.
 
 The internal /user GetAll reply contains one output tuple with a property dictionary. Shell and base1 select packaged translations using CockpitLang with regional and base-language fallback. Login, menu and Windows pages include Turkish labels for CockpitLang=tr-tr. Native messages and event content retain their source language. The SSH keys dialog lists public key file names and SHA256 fingerprints from the signed-in Windows profile plus ssh-agent status. No private key management or agent control.
+
+Dashboard metrics use Win32_Processor.LoadPercentage when the formatted CPU total is unavailable. Missing CPU, disk and network samples leave chart gaps and do not block memory or uptime updates.

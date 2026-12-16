@@ -82,11 +82,11 @@ class DashboardTests(unittest.TestCase):
             self.assertIsInstance(event['id'], int)
             self.assertIsInstance(event['message'], str)
 
-    def query(self, name):
+    def query(self, name, prelude=''):
         def template(key):
             return re.search(r'const ' + key + r' = `([^`]+)`;', JS).group(1)
 
-        command = template('command').replace('${script}', template(name))
+        command = template('command').replace('${script}', prelude + '\n' + template(name))
         self.assertNotRegex(command, r'(?i)(start|stop)-service')
         output = subprocess.check_output(
             ['powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
@@ -104,8 +104,31 @@ class DashboardTests(unittest.TestCase):
         data = self.query('metrics')
         self.assertGreater(data['total'], 0)
         self.assertLessEqual(data['used'], data['total'])
-        for key in ['cpu', 'used', 'read', 'write', 'receive', 'send', 'uptime']:
+        for key in ['used', 'uptime']:
             self.assertGreaterEqual(data[key], 0, key)
+        for key in ['cpu', 'read', 'write', 'receive', 'send']:
+            if data[key] is not None:
+                self.assertGreaterEqual(data[key], 0, key)
+
+    @unittest.skipUnless(sys.platform == 'win32', 'requires Windows PowerShell')
+    def test_missing_counters(self):
+        stub = """
+        function Get-CimInstance($className) {
+            switch ($className) {
+                'Win32_OperatingSystem' {
+                    [pscustomobject]@{TotalVisibleMemorySize=100;FreePhysicalMemory=40;LastBootUpTime=(Get-Date)}
+                }
+                'Win32_Processor' { [pscustomobject]@{LoadPercentage=42} }
+                default { throw 'Invalid class 0x80041010' }
+            }
+        }
+        """
+        for source, expected in [(stub, 42), (stub.replace('LoadPercentage=42', 'LoadPercentage=$null'), None)]:
+            data = self.query('metrics', source)
+            self.assertEqual(data['cpu'], expected)
+            self.assertEqual(data['used'], 60)
+            for key in ['read', 'write', 'receive', 'send']:
+                self.assertIsNone(data[key])
 
     @unittest.skipUnless(sys.platform == 'win32', 'requires Windows service manager')
     def test_services(self):

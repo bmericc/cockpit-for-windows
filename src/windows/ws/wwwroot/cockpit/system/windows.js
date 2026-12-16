@@ -31,18 +31,30 @@
 
     const metrics = `
         $os = Get-CimInstance Win32_OperatingSystem
-        $cpu = Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor | Where-Object Name -eq '_Total'
-        $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk | Where-Object Name -eq '_Total'
-        $net = Get-CimInstance Win32_PerfFormattedData_Tcpip_NetworkInterface
+        function Get-OptionalMetric($className) {
+            try { Get-CimInstance $className -ErrorAction Stop } catch { return $null }
+        }
+        $cpu = Get-OptionalMetric Win32_PerfFormattedData_PerfOS_Processor | Where-Object Name -eq '_Total'
+        $load = $cpu.PercentProcessorTime
+        if ($null -eq $load) {
+            $processors = Get-OptionalMetric Win32_Processor | Where-Object { $null -ne $_.LoadPercentage }
+            if ($processors) { $load = [math]::Round(($processors | Measure-Object LoadPercentage -Average).Average) }
+        }
+        $disk = Get-OptionalMetric Win32_PerfFormattedData_PerfDisk_PhysicalDisk | Where-Object Name -eq '_Total'
+        $net = Get-OptionalMetric Win32_PerfFormattedData_Tcpip_NetworkInterface
         $result = @{
-            cpu = $cpu.PercentProcessorTime
+            cpu = $load
             total = $os.TotalVisibleMemorySize
             used = $os.TotalVisibleMemorySize - $os.FreePhysicalMemory
             read = $disk.DiskReadBytesPersec
             write = $disk.DiskWriteBytesPersec
-            receive = ($net | Measure-Object BytesReceivedPersec -Sum).Sum
-            send = ($net | Measure-Object BytesSentPersec -Sum).Sum
+            receive = $null
+            send = $null
             uptime = [math]::Floor(((Get-Date) - $os.LastBootUpTime).TotalMinutes)
+        }
+        if ($net) {
+            $result.receive = ($net | Measure-Object BytesReceivedPersec -Sum).Sum
+            $result.send = ($net | Measure-Object BytesSentPersec -Sum).Sum
         }
     `;
 
@@ -128,9 +140,10 @@
             ctx.strokeStyle = line ? '#009596' : '#2684ff';
             ctx.lineWidth = 4;
             points.forEach((sample, i) => {
+                if (sample[line] == null) return;
                 const x = (60 - points.length + i) * 10;
                 const y = 114 - sample[line] / max * 108;
-                if (i) ctx.lineTo(x, y);
+                if (i && points[i - 1][line] != null) ctx.lineTo(x, y);
                 else ctx.moveTo(x, y);
             });
             ctx.stroke();

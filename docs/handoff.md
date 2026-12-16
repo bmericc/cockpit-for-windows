@@ -2,6 +2,8 @@
 
 **[v0.1.1 released](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.1)** at 7e4ac1873. Downloaded MSI checksum verified. [Hosted preflight](https://github.com/bmericc/cockpit-for-windows/actions/runs/49785100148) passed at 515ff0f54. Check a second device on a trusted subnet after opting into LAN access. Verify the certificate before signing in.
 
+**Windows 10 check** - Test two refreshes on the affected Windows 10 host with missing PerfOS_Processor. The dashboard patch follows 2fd361a18 and is outside the v0.1.1 MSI. Keep the local service stopped pending antivirus review.
+
 **Next task** — The [v0.1.0 installer run](https://github.com/bmericc/cockpit-for-windows/actions/runs/49779524159) passed install, restart and removal at 2e68aba7a. See [installer notes](windows-installer.md). Test service sign-in, user identity and PowerShell in a clean VM. The original Launcher is a separate interactive deployment. Verify authenticated PowerShell spawning after removing the startup desktop permission changes. Check two metric refreshes, Services, Logs and Terminal in the browser. Earlier user observations of statistics and Services preceded this fix.
 
 Windows 11 Pro build 26300, SDK 10.0.405. See [progress](progress.md) for deployment and test evidence.

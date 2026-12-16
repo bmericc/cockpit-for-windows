@@ -147,3 +147,7 @@ Built the v0.1.1 candidate locally. Nine isolated checks of LanAccess.Allows pas
 [Hosted preflight](https://github.com/bmericc/cockpit-for-windows/actions/runs/49785100148) passed at 515ff0f54, including local-only installation, restart, v0.1.0 upgrade with LAN enabled, certificate names, HTTP redirect to the IP login page, firewall scope and removal. No second device or authenticated session tested.
 
 [Tag workflow](https://github.com/bmericc/cockpit-for-windows/actions/runs/49785613063) passed and published v0.1.1 at 7e4ac1873 as the latest GitHub Release. Downloaded the public x64 MSI (41406464 bytes) and verified SHA-256 79951389cb57ee2c6c8310a5ceede5c5fa7b70065d1ee4a670a23d7b052a701d against its published checksum.
+
+## Windows 10 missing performance classes
+
+After 2fd361a18, isolated optional counter queries and added a CPU fallback. All 16 Python tests passed locally including native Windows queries and simulated 0x80041010 with and without fallback data. Node locale checks passed. No authenticated Windows 10 browser test or deployment.
