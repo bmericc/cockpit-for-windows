@@ -52,3 +52,7 @@ curl.exe -sS -L -o NUL -w "%{http_code} %{url_effective}" http://localhost:9090/
 ```
 
 For development only, the account running the gateway can use `dotnet dev-certs https --trust` with user consent. This trust does not extend to another computer. Never distribute a private key with the project.
+
+## Shell language regression
+
+Run `py -3 tests/windows/check_locale.py` against a trusted local Gateway. This checks base1 catalog selection without logging in. In a signed-in browser select Türkçe, reload, and confirm Shell controls render, including “Oturumu kapat”. Check that cockpit.user() resolves with the account object and that no destructuring error occurs. Switch back to English to check cache isolation.

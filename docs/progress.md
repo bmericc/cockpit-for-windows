@@ -117,3 +117,8 @@ Based on e305fad13. Replaced the login heading with a local Windows SVG. Release
 ## 2026-12-16 — Windows edition on login
 
 Based on b25142ce4. Release build and 14 tests passed. An isolated Gateway on localhost:19091 rendered Windows 11 Pro for both login paths, matching CIM. Copied its HTML and CSS to the backed-up Launcher web root. Chrome on 9090 showed the logo beside Windows 11 Pro. No credentials submitted.
+
+## 2026-12-16 — User tuple and language selection
+
+- Based on d876128d0. The bundled client unwraps reply[0] before destructuring [user]. Fixed GetAll to return the dictionary inside a tuple. An isolated build checked the serialized result with a synthetic Turkish username. No upstream JS changes.
+- Release build passed without warnings. All 14 discovery tests passed. Verified 486 backup files and all 467 published files. The live Launcher passed the new base1 locale check (Turkish, English, unknown and missing cookie) and HTTPS redirects on both IP families. The live login page reports Windows 11 Pro. These HTTP checks do not cover a signed-in Shell reload.

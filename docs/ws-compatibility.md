@@ -26,3 +26,5 @@ See the [Windows handoff](handoff.md) for current verification status.
 The Windows Terminal page uses a persistent PowerShell process over a binary stream with line input. No PTY, full-screen programs or password prompts. Gateway startup no longer modifies desktop permissions. Cross-user and service-hosted spawning require separate validation.
 Login uses a local Windows icon. The gateway selects the classic window below Windows build 22000 and the square window otherwise.
 The login page displays the host Windows edition before authentication, falling back to Windows if the branding API is unavailable.
+
+The internal /user GetAll reply contains one output tuple with a property dictionary. Shell and base1 select packaged translations using CockpitLang with regional and base-language fallback. Windows-specific page content is still English.

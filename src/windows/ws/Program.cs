@@ -229,20 +229,32 @@ var manifestsJs = $$"""
         }
     }(this, {{manifestsJson}}))
     """;
-// Real cockpit-ws serves both from the same handler (src/cockpit/packages.py's
-// load_manifests_js), "-i18n" only additionally keying off the client's
-// negotiated language -- which doesn't matter here (English only, see the
-// po.js route below), so both names get identical content.
+// The shell loads its translation catalog after the manifests.
 app.MapGet("/cockpit/manifests-i18n.js", () => Results.Text(manifestsJs, "text/javascript"));
 app.MapGet("/cockpit/manifests.js", () => Results.Text(manifestsJs, "text/javascript"));
-// No translation catalog is shipped (English only); this is the same empty
-// catalog shape real cockpit-ws falls back to when no better match exists
-// for the client's negotiated language. Every package's own index.html
-// references this as a same-directory "po.js", e.g. /cockpit/shell/po.js,
-// not a single shared path, hence the route parameter.
-app.MapGet("/cockpit/{package}/po.js", (string package) => Results.Text(
-    """cockpit.locale({ "": { "plural-forms": (n) => (n != 1), "language": "en", "language-direction": "ltr" } })""",
-    "text/javascript"));
+// Resolve only packaged catalogs. Cookie and route values never become file paths.
+var catalogs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+foreach (var package in new[] { "shell", "base1" })
+{
+    foreach (var file in Directory.EnumerateFiles(Path.Combine(cockpitRoot, package), "po.*.js"))
+    {
+        var locale = Path.GetFileNameWithoutExtension(file)[3..].Replace('_', '-');
+        if (!locale.Contains('.'))
+            catalogs[$"{package}/{locale}"] = file;
+    }
+}
+app.MapGet("/cockpit/{package}/po.js", IResult (HttpContext context, string package) =>
+{
+    context.Response.Headers.CacheControl = "private, no-store";
+    context.Response.Headers.Vary = "Cookie";
+    var locale = context.Request.Cookies["CockpitLang"]?.Replace('_', '-') ?? "en";
+    if (catalogs.TryGetValue($"{package}/{locale}", out var file) ||
+        catalogs.TryGetValue($"{package}/{locale.Split('-', 2)[0]}", out file))
+        return Results.File(file, "text/javascript; charset=utf-8");
+    return Results.Text(
+        """cockpit.locale({ "": { "plural-forms": (n) => (n != 1), "language": "en", "language-direction": "ltr" } })""",
+        "text/javascript");
+});
 
 app.MapGet("/health", (HttpContext context) =>
     SessionFromCookie(context, sessions) is not null ? Results.Ok(new { status = "ok" }) : Results.Unauthorized());
@@ -835,15 +847,11 @@ static void HandleDbusMessage(string channel, string payload, ChannelWriter<(Rea
         var method = call[2].GetString();
         if (path == "/user" && method == "GetAll")
         {
-            // cockpit.user() (pkg/lib/cockpit.js) -- used by, among others,
-            // the real terminal page to pick which shell to spawn -- calls
-            // this and otherwise just hangs forever on a rejected promise,
-            // which is what an unconditional KeyError here did: the
-            // terminal page stayed on its "Loading..." placeholder with no
-            // visible error at all.
+            // dbus-json3 wraps the method's output tuple in reply[0].
+            // cockpit.user() destructures that tuple as [user].
             _ = SendControl(outbound, channel, new
             {
-                reply = new object[]
+                reply = new[] { new object[]
                 {
                     new
                     {
@@ -855,7 +863,7 @@ static void HandleDbusMessage(string channel, string payload, ChannelWriter<(Rea
                         Home = new { v = $"C:\\Users\\{session.User}" },
                         Shell = new { v = "powershell.exe" },
                     },
-                },
+                } },
                 id,
             });
             return;

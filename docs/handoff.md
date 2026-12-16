@@ -38,4 +38,4 @@ Run all 14 tests (six Windows-only). Compare Logs with Get-WinEvent -LogName Sys
 - The gateway listens on all interfaces. Use an isolated test environment. See [gateway coverage](ws-compatibility.md) for session and transport limitations.
 Launcher deployment ff6892b1a verified on 9090. Chrome followed HTTP to the trusted localhost HTTPS login page. Authenticated checks remain pending.
 Login assets updated on Windows 11. At the next full deployment, verify the classic logo on a pre-22000 host. The host-based rewrite is built but not installed in the current Launcher binary.
-The live HTML is a Windows 11 Pro snapshot rendered by the isolated build. Deploy the new executable and repository HTML template together for automatic detection. Validate on Server when available.
+The Launcher now runs the rebuilt gateway with Windows edition detection, nested /user reply and CockpitLang catalog selection. Check Turkish Shell reload after sign-in. Windows-specific page strings remain English.
