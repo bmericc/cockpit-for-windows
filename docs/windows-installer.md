@@ -1,0 +1,30 @@
+# Windows service installer
+
+The preview targets Windows x64. Use a disposable test machine first. The MSI is unsigned. Review the publisher and compare the SHA-256 checksum with the artifact from the same build. Rebuilding locally generates a separate MSI with a different hash.
+
+1. Keep port 9090 free. Exit the development Launcher and its Gateway before installation. Do not run both on the same port.
+2. Run the MSI with administrator approval. Windows Installer places the application under `C:\Program Files\Cockpit`, registers **Cockpit** as an automatic service under `NT AUTHORITY\LocalService`, and starts it. No firewall exceptions are created.
+3. Open [Cockpit](https://localhost:9090/) from the installed machine. Use `Get-Service Cockpit` to inspect the service. It runs independently of desktop sign-in.
+4. Install a newer version to upgrade, or remove **Cockpit for Windows** through Installed apps. Windows Installer stops and removes the service on uninstall. A service restart closes browser sessions.
+
+## Trust and scope
+
+The service listens on loopback only. At startup it creates a self-signed localhost server certificate in the LocalService personal store if none is available with more than 30 days remaining. The private key stays on the machine. Restart before expiration to trigger renewal. Uninstall leaves this certificate in the service account's store for reinstall. No trust roots are changed. The interactive development certificate is separate.
+
+Browsers can warn about the service certificate. Verify the certificate through a trusted administrative channel before entering credentials. This preview does not automate client trust, provide LAN access or sign the installer. Validate an authenticated session and user-context PowerShell commands in a disposable VM before wider use.
+
+## Build and distribute
+
+The version comes from an existing Git tag matching `vMAJOR.MINOR.PATCH` (MSI limits 255.255.65535). Never move a published tag. Create a new patch tag for fixes.
+
+* A tag push builds and tests the MSI and uploads it and its checksum to [Actions](https://github.com/bmericc/cockpit-for-windows/actions/workflows/windows-installer.yml).
+* Publishing a GitHub Release builds the associated tag and attaches the tested files. This requires a release that permits attachments after publication. Existing assets are not overwritten.
+* Manual dispatch accepts an existing tag. The selected tag is checked out before building.
+
+For a local build at the tagged revision, use PowerShell 7 on Windows with the SDK in [global.json](../src/windows/installer/global.json). From the repository root run:
+
+```powershell
+./src/windows/installer/build.ps1
+```
+
+The script uses an isolated publish directory and a dedicated locked dependency graph for the single-file runtime. It restores WiX 5.0.2 into the build directory. Outputs are in `artifacts/`. The [smoke test](../src/windows/installer/smoke.ps1) runs only on disposable GitHub-hosted runners. It checks installation, service identity, HTTPS login form, certificate reuse across restart, redirects and removal. It does not submit credentials.

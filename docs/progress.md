@@ -131,3 +131,7 @@ Based on b25142ce4. Release build and 14 tests passed. An isolated Gateway on lo
 ## 2026-12-16 — Dashboard startup fallback
 
 Based on 4151af254. The reported windowsPanel crash occurred when the translation helper was not callable. Load the shared script before page scripts and fall back to English if absent. Release build, 15 tests and node tests/windows/check_dashboard_locale.js passed. Verified eight served files after backup and deployment. Chrome showed Overview and metric cards without console errors on the direct localhost frame. Without a signed-in session, the data connection closed as expected. The reported LAN browser and its language preference still need confirmation.
+
+## 2026-12-16 — Service installer preview
+
+Based on 91ef0b6f5. Built a self-contained x64 MSI locally for the planned v0.1.0 tag. WiX validated the database. Read-only MSI inspection found ProductVersion 0.1.0, EXE 0.1.0.0, 202 files, ProgramFiles64Folder/Cockpit, service start type 2, LocalService and control events 163. Release build, 15 Python tests and Node dashboard locale tests passed. No installation, service changes or trust changes on the developer machine. The GitHub-hosted job covers install, restart and uninstall. A signed-in service browser session is still unverified.

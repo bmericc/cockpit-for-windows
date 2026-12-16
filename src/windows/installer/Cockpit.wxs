@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Cockpit for Windows" Manufacturer="Cockpit for Windows"
+           Version="$(var.Version)" UpgradeCode="68C33857-22B6-4397-AB13-A540CD3E8D4E"
+           Scope="perMachine" InstallerVersion="500">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Cockpit is installed."
+                  Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+    <Launch Condition="Installed OR (VersionNT64 AND VersionNT &gt;= 603)"
+            Message="Cockpit requires 64-bit Windows." />
+    <Property Id="EXISTINGSERVICE">
+      <RegistrySearch Id="ExistingCockpit" Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\Cockpit"
+                      Name="ImagePath" Type="raw" Bitness="always64" />
+    </Property>
+    <Launch Condition="Installed OR WIX_UPGRADE_DETECTED OR NOT EXISTINGSERVICE"
+            Message="Another service named Cockpit is already installed." />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Cockpit">
+        <Component Id="Gateway" Guid="C1B49509-CB03-4ECB-A981-956F200989EC">
+          <File Id="GatewayExe" Source="$(var.Payload)\Cockpit.Windows.Ws.exe" KeyPath="yes" />
+          <ServiceInstall Id="CockpitService" Name="Cockpit" DisplayName="Cockpit for Windows"
+                          Description="Cockpit management console at https://localhost:9090/"
+                          Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes"
+                          Account="NT AUTHORITY\LocalService" />
+          <ServiceControl Id="ControlCockpit" Name="Cockpit" Start="install"
+                          Stop="both" Remove="uninstall" Wait="yes" />
+        </Component>
+        <Directory Id="WebRoot" Name="wwwroot" />
+        <Directory Id="Licenses" Name="LICENSES" />
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="Complete" Title="Cockpit" Level="1">
+      <ComponentRef Id="Gateway" />
+      <Files Directory="WebRoot" Include="$(var.Payload)\wwwroot\**" />
+      <Files Directory="Licenses" Include="$(var.Repo)\LICENSES\*.txt" />
+      <Files Directory="INSTALLFOLDER" Include="$(var.Repo)\AUTHORS" />
+      <Files Directory="INSTALLFOLDER" Include="$(var.Payload)\Cockpit.Windows.Ws.staticwebassets.endpoints.json" />
+    </Feature>
+  </Package>
+</Wix>

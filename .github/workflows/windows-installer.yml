@@ -1,0 +1,73 @@
+name: Windows installer
+on:
+  push:
+    tags: ['v*']
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vMAJOR.MINOR.PATCH)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
+    steps:
+      - name: Validate version
+        shell: pwsh
+        run: |
+          if ($env:TAG -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Use vMAJOR.MINOR.PATCH' }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: src/windows/installer/global.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: python -m unittest discover -s tests/windows -v
+      - run: node tests/windows/check_dashboard_locale.js
+      - name: Build MSI from tag
+        shell: pwsh
+        run: ./src/windows/installer/build.ps1 -Tag $env:TAG
+      - name: Install, restart and uninstall on the clean runner
+        shell: pwsh
+        run: ./src/windows/installer/smoke.ps1 -Msi (Get-Item artifacts/*.msi).FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Cockpit-${{ env.TAG }}-win-x64
+          path: |
+            artifacts/*.msi
+            artifacts/*.msi.sha256
+          if-no-files-found: error
+
+  attach:
+    if: github.event_name == 'release'
+    needs: installer
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Attach verified files to the published release
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n "Cockpit-$TAG-win-x64"
+          sha256sum -c *.msi.sha256
+          gh release upload "$TAG" *.msi *.msi.sha256

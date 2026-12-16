@@ -2,7 +2,7 @@
 
 Use an isolated Windows test machine with the .NET 10 SDK, Windows PowerShell, Python 3 and a disposable account. Run from the repository root.
 
-**Network scope** — Kestrel uses `ListenAnyIP(9090)` and `UseHttps()`. Opening localhost in a browser does not restrict the listener. Keep inbound access restricted. Use an HTTPS certificate available to the process identity.
+**Network scope** — Interactive Kestrel uses `ListenAnyIP(9090)` and `UseHttps()`. Opening localhost in a browser does not restrict the listener. Keep inbound access restricted. The [MSI service](windows-installer.md) binds loopback only with its own certificate.
 
 ```powershell
 dotnet --version

@@ -52,9 +52,16 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 // A no-op unless the Service Control Manager actually launched this process;
 // wires up the SCM's stop/shutdown signal and routes logs to the Windows
 // Event Log instead of a console nobody will read under a service.
-builder.Host.UseWindowsService();
+var serviceMode = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService();
+builder.Host.UseWindowsService(options => options.ServiceName = "Cockpit");
+using var serviceCertificate = serviceMode ? ServiceCertificate.LoadOrCreate() : null;
 builder.WebHost.ConfigureKestrel(options =>
 {
+    if (serviceCertificate != null)
+    {
+        options.ListenLocalhost(Port, ConfigureListener);
+        return;
+    }
     // ListenAnyIP, not ListenLocalhost: the user explicitly asked to reach
     // this gateway from another machine on the LAN for a one-off manual
     // browser check, which needs a real network interface, not just loopback
@@ -71,7 +78,9 @@ builder.WebHost.ConfigureKestrel(options =>
     // crash reproduced on the test machine regardless of which certificate
     // was used, which disabling HTTP/2 is the standard first thing to rule
     // out for.
-    options.ListenAnyIP(Port, listen =>
+    options.ListenAnyIP(Port, ConfigureListener);
+
+    void ConfigureListener(Microsoft.AspNetCore.Server.Kestrel.Core.ListenOptions listen)
     {
         listen.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
         // Kestrel builds connection middleware in reverse order. Reuse its HTTP/1
@@ -93,9 +102,12 @@ builder.WebHost.ConfigureKestrel(options =>
             }
             catch (OperationCanceledException) when (timeout.IsCancellationRequested) { }
         });
-        listen.UseHttps();
+        if (serviceCertificate == null)
+            listen.UseHttps();
+        else
+            listen.UseHttps(serviceCertificate);
         listen.Use(next => http = next);
-    });
+    }
 });
 
 var app = builder.Build();

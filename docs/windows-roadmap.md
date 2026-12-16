@@ -80,3 +80,7 @@ Windows Service hosting, self-contained .NET packaging, installer, signed artifa
 ## Certificate lifecycle proposal
 
 For local installs generate a unique non-exportable server key on the target machine, with localhost and both loopback IP SANs. Ask before adding user trust. Check expiry at startup and renew before expiration with explicit trust for replacements. Track exactly which certificates the installer manages for removal. For LAN access support an administrator-selected certificate matching a configured DNS name and redirect authority, with renewal through the organization's CA or ACME. Keep private keys outside the repository and release packages.
+
+## Installer preview
+
+The first x64 MSI uses the release tag for versioning, the LocalService identity and loopback HTTPS. See [installer notes](windows-installer.md). Validate authenticated command execution in session 0, upgrades and certificate trust before broader distribution. Code signing, service certificate lifecycle tooling and opt-in LAN configuration remain open.
