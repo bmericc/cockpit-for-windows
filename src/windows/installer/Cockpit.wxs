@@ -1,12 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:fire="http://wixtoolset.org/schemas/v4/wxs/firewall">
   <Package Name="Cockpit for Windows" Manufacturer="Cockpit for Windows"
            Version="$(var.Version)" UpgradeCode="68C33857-22B6-4397-AB13-A540CD3E8D4E"
            Scope="perMachine" InstallerVersion="500">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Cockpit is installed."
                   Schedule="afterInstallInitialize" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+    <Property Id="COCKPITLAN" Secure="yes" />
+    <Property Id="DefaultUIFont" Value="CockpitFont" />
+    <UI>
+      <TextStyle Id="CockpitFont" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="CockpitTitle" FaceName="Segoe UI" Size="13" Bold="yes" />
+      <Dialog Id="NetworkOptions" Title="Cockpit for Windows [ProductVersion]" Width="360" Height="186">
+        <Control Id="Title" Type="Text" X="16" Y="12" Width="328" Height="24" Text="{\CockpitTitle}Network access" />
+        <Control Id="Info" Type="Text" X="16" Y="42" Width="328" Height="28"
+                 Text="Cockpit starts automatically as a Windows service. By default only this computer can connect at https://localhost:9090/." />
+        <Control Id="Lan" Type="CheckBox" X="16" Y="78" Width="328" Height="16"
+                 Property="COCKPITLAN" CheckBoxValue="1" Text="Allow local network access" />
+        <Control Id="Warning" Type="Text" X="28" Y="97" Width="310" Height="40"
+                 Text="Allows same-subnet access on TCP 9090 for private IPv4 addresses, including on Public network profiles. Enable only on trusted networks." />
+        <Control Id="Install" Type="PushButton" X="188" Y="151" Width="74" Height="21" Default="yes" Text="Install">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="270" Y="151" Width="74" Height="21" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+      <InstallUISequence>
+        <Show Dialog="NetworkOptions" Before="CostInitialize" Condition="NOT Installed AND UILevel = 5" />
+      </InstallUISequence>
+    </UI>
     <Launch Condition="Installed OR (VersionNT64 AND VersionNT &gt;= 603)"
             Message="Cockpit requires 64-bit Windows." />
     <Property Id="EXISTINGSERVICE">
@@ -26,12 +50,19 @@
           <ServiceControl Id="ControlCockpit" Name="Cockpit" Start="install"
                           Stop="both" Remove="uninstall" Wait="yes" />
         </Component>
+        <Component Id="LocalNetwork" Guid="A879E3CA-A27F-4DA6-BEDD-37D31172B54B" Condition="COCKPITLAN = 1">
+          <RegistryValue Root="HKLM" Key="Software\CockpitForWindows" Name="AllowLan"
+                         Type="integer" Value="1" KeyPath="yes" />
+          <fire:FirewallException Id="CockpitLan" Name="Cockpit for Windows (local subnet)"
+                                  File="GatewayExe" Port="9090" Protocol="tcp" Scope="localSubnet" />
+        </Component>
         <Directory Id="WebRoot" Name="wwwroot" />
         <Directory Id="Licenses" Name="LICENSES" />
       </Directory>
     </StandardDirectory>
     <Feature Id="Complete" Title="Cockpit" Level="1">
       <ComponentRef Id="Gateway" />
+      <ComponentRef Id="LocalNetwork" />
       <Files Directory="WebRoot" Include="$(var.Payload)\wwwroot\**" />
       <Files Directory="Licenses" Include="$(var.Repo)\LICENSES\*.txt" />
       <Files Directory="INSTALLFOLDER" Include="$(var.Repo)\AUTHORS" />

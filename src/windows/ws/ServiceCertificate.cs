@@ -8,15 +8,18 @@ internal static class ServiceCertificate
     private const string Label = "Cockpit Windows service (localhost)";
 
     // CurrentUser here is the service identity. Never modify a browser's trusted roots.
-    public static X509Certificate2 LoadOrCreate()
+    public static X509Certificate2 LoadOrCreate(LanAccess[] lan)
     {
+        var label = lan.Length == 0 ? Label : "Cockpit Windows service (LAN)";
+        var machine = Environment.MachineName;
         using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
         store.Open(OpenFlags.ReadWrite);
         var now = DateTimeOffset.UtcNow;
         var existing = store.Certificates.Cast<X509Certificate2>()
-            .Where(c => c.FriendlyName == Label && c.HasPrivateKey &&
+            .Where(c => c.FriendlyName == label && c.HasPrivateKey &&
                 c.NotBefore <= DateTime.Now && c.NotAfter > DateTime.Now.AddDays(30) &&
-                c.MatchesHostname("localhost"))
+                c.MatchesHostname("localhost") && (lan.Length == 0 ||
+                    (c.MatchesHostname(machine) && lan.All(n => c.MatchesHostname(n.Address.ToString())))))
             .OrderByDescending(c => c.NotAfter).FirstOrDefault();
         if (existing != null)
             return existing;
@@ -28,6 +31,12 @@ internal static class ServiceCertificate
         names.AddDnsName("localhost");
         names.AddIpAddress(IPAddress.Loopback);
         names.AddIpAddress(IPAddress.IPv6Loopback);
+        if (lan.Length > 0)
+        {
+            names.AddDnsName(machine);
+            foreach (var network in lan)
+                names.AddIpAddress(network.Address);
+        }
         request.CertificateExtensions.Add(names.Build());
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
         request.CertificateExtensions.Add(new X509KeyUsageExtension(
@@ -40,7 +49,7 @@ internal static class ServiceCertificate
         {
             var cert = X509CertificateLoader.LoadPkcs12(bytes, null,
                 X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.PersistKeySet);
-            cert.FriendlyName = Label;
+            cert.FriendlyName = label;
             store.Add(cert);
             return cert;
         }

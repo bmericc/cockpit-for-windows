@@ -54,12 +54,23 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 // Event Log instead of a console nobody will read under a service.
 var serviceMode = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService();
 builder.Host.UseWindowsService(options => options.ServiceName = "Cockpit");
-using var serviceCertificate = serviceMode ? ServiceCertificate.LoadOrCreate() : null;
+var lan = serviceMode ? LanAccess.Configured() : [];
+using var serviceCertificate = serviceMode ? ServiceCertificate.LoadOrCreate(lan) : null;
 builder.WebHost.ConfigureKestrel(options =>
 {
     if (serviceCertificate != null)
     {
         options.ListenLocalhost(Port, ConfigureListener);
+        foreach (var network in lan)
+        {
+            options.Listen(network.Address, Port, listen =>
+            {
+                // Enforce the same subnet even when older firewall rules allow more.
+                listen.Use(next => connection => network.Allows((connection.RemoteEndPoint as IPEndPoint)?.Address)
+                    ? next(connection) : Task.CompletedTask);
+                ConfigureListener(listen);
+            });
+        }
         return;
     }
     // ListenAnyIP, not ListenLocalhost: the user explicitly asked to reach

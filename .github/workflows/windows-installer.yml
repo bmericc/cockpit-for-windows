@@ -2,6 +2,8 @@ name: Windows installer
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['src/windows/installer/**', '.github/workflows/windows-installer.yml']
   release:
     types: [published]
   workflow_dispatch:
@@ -22,13 +24,20 @@ jobs:
       TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
     steps:
       - name: Validate version
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
           if ($env:TAG -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Use vMAJOR.MINOR.PATCH' }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.sha }}
           persist-credentials: false
+      - name: Select candidate for an unpublished branch test
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        shell: pwsh
+        run: |
+          $candidate = Get-ChildItem docs/releases/v*.md | Sort-Object { [version]$_.BaseName.Substring(1) } | Select-Object -Last 1
+          "TAG=$($candidate.BaseName)" >> $env:GITHUB_ENV
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: src/windows/installer/global.json
@@ -47,6 +56,7 @@ jobs:
         shell: pwsh
         run: ./src/windows/installer/smoke.ps1 -Msi (Get-Item artifacts/*.msi).FullName
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
           name: Cockpit-${{ env.TAG }}-win-x64
           path: |
@@ -55,7 +65,7 @@ jobs:
           if-no-files-found: error
 
   attach:
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' || (github.event_name == 'push' && github.ref_type == 'tag')
     needs: installer
     permissions:
       contents: write
@@ -64,10 +74,21 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: ${{ github.event.release.tag_name || github.ref_name }}
     steps:
-      - name: Attach verified files to the published release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Publish verified files with the tagged release notes
         run: |
-          gh run download "$GITHUB_RUN_ID" -n "Cockpit-$TAG-win-x64"
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/commits/$TAG --jq .sha)" = "$GITHUB_SHA"
+          gh run download "$GITHUB_RUN_ID" -n "Cockpit-$TAG-win-x64" -D package
+          cd package
           sha256sum -c *.msi.sha256
-          gh release upload "$TAG" *.msi *.msi.sha256
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            gh release upload "$TAG" *.msi *.msi.sha256
+          elif [[ -f "../docs/releases/$TAG.md" ]]; then
+            gh release create "$TAG" --verify-tag --title "Cockpit for Windows $TAG" \
+              --notes-file "../docs/releases/$TAG.md" *.msi *.msi.sha256
+          fi

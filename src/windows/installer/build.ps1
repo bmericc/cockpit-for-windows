@@ -24,7 +24,15 @@ try {
     if ($LASTEXITCODE) { throw 'Gateway publish failed' }
     dotnet tool install wix --version 5.0.2 --allow-roll-forward --tool-path "$work/tools"
     if ($LASTEXITCODE) { throw 'WiX restore failed' }
-    & "$work/tools/wix.exe" build Cockpit.wxs -arch x64 -d "Payload=$payload" -d "Repo=$root" `
+    Push-Location $work
+    try {
+        & "$work/tools/wix.exe" extension add WixToolset.Firewall.wixext/5.0.2
+        if ($LASTEXITCODE) { throw 'WiX firewall extension restore failed' }
+    } finally {
+        Pop-Location
+    }
+    $firewall = "$work/.wix/extensions/WixToolset.Firewall.wixext/5.0.2/wixext5/WixToolset.Firewall.wixext.dll"
+    & "$work/tools/wix.exe" build Cockpit.wxs -ext $firewall -arch x64 -d "Payload=$payload" -d "Repo=$root" `
         -d "Version=$version" -intermediateFolder "$work/obj" -o "$work/$file"
     if ($LASTEXITCODE) { throw 'MSI build failed' }
     Copy-Item -LiteralPath "$work/$file" -Destination $msi
