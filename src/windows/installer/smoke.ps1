@@ -13,11 +13,19 @@ if ((Test-Path $dir) -or (Get-Service Cockpit -ErrorAction SilentlyContinue) -or
     throw 'Expected an unused installation directory, service name and port.'
 }
 function Invoke-CockpitMsi([string] $mode, [string] $package = $msiPath, [string] $options = '') {
-    $process = Start-Process -FilePath msiexec.exe -WindowStyle Hidden -Wait -PassThru `
-        -ArgumentList "/$mode `"$package`" /qn /norestart $options"
+    Write-Host "MSI /$mode $(Split-Path $package -Leaf) $options"
+    $log = Join-Path $env:RUNNER_TEMP "cockpit-$(New-Guid).log"
+    $process = Start-Process -FilePath msiexec.exe -WindowStyle Hidden -PassThru `
+        -ArgumentList "/$mode `"$package`" /qn /norestart /l*v! `"$log`" $options"
+    $done = $process.WaitForExit(120000)
+    if (!$done -or $process.ExitCode -ne 0) {
+        Get-Content $log | Select-String '^Action (start|ended)|Return value 3|Error [0-9]+' | Select-Object -Last 12
+        if (!$done) { throw "MSI /$mode exceeded two minutes" }
+    }
     if ($process.ExitCode -ne 0) { throw "msiexec /$mode returned $($process.ExitCode)" }
 }
 function Test-CockpitService([switch]$Lan) {
+    Write-Host "Checking service (LAN=$Lan)"
     $service = Get-CimInstance Win32_Service -Filter "Name='Cockpit'"
     if ($service.StartMode -ne 'Auto' -or $service.StartName -ne 'NT AUTHORITY\LocalService' -or
         $service.PathName.Trim('"') -ne "$dir\Cockpit.Windows.Ws.exe") { throw 'Unexpected service configuration' }
@@ -33,6 +41,7 @@ function Test-CockpitService([switch]$Lan) {
         }
     }
     $tcp = [Net.Sockets.TcpClient]::new('localhost', 9090)
+    $tcp.ReceiveTimeout = 10000
     try {
         $tls = [Net.Security.SslStream]::new($tcp.GetStream(), $false, { $true })
         $tls.AuthenticateAsClient('localhost')
@@ -75,7 +84,8 @@ if ((Get-Service Cockpit -ErrorAction SilentlyContinue) -or (Test-Path "$dir\Coc
 
 # The previous release is fetched only for this isolated upgrade check.
 $old = Join-Path $env:RUNNER_TEMP 'Cockpit-0.1.0-win-x64.msi'
-Invoke-WebRequest 'https://github.com/bmericc/cockpit-for-windows/releases/download/v0.1.0/Cockpit-0.1.0-win-x64.msi' -OutFile $old
+Write-Host 'Downloading the published upgrade baseline'
+Invoke-WebRequest 'https://github.com/bmericc/cockpit-for-windows/releases/download/v0.1.0/Cockpit-0.1.0-win-x64.msi' -OutFile $old -TimeoutSec 90
 if ((Get-FileHash $old).Hash -ne 'cbea1ca4dde887b65f773133d996ad218ce9a04691331946e01a4b1a47368cc2') {
     throw 'Unexpected v0.1.0 installer checksum'
 }
