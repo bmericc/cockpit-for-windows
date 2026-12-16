@@ -1,6 +1,6 @@
 # Windows handoff · 2026-12-16
 
-**Next task** — Check the [installer workflow](windows-installer.md) for the first v0.1.0 tag. Test service sign-in, user identity and PowerShell in a clean VM. The original Launcher is a separate interactive deployment. Verify authenticated PowerShell spawning after removing the startup desktop permission changes. Check two metric refreshes, Services, Logs and Terminal in the browser. Earlier user observations of statistics and Services preceded this fix.
+**Next task** — The [v0.1.0 installer run](https://github.com/bmericc/cockpit-for-windows/actions/runs/49779524159) passed install, restart and removal at 2e68aba7a. See [installer notes](windows-installer.md). Test service sign-in, user identity and PowerShell in a clean VM. The original Launcher is a separate interactive deployment. Verify authenticated PowerShell spawning after removing the startup desktop permission changes. Check two metric refreshes, Services, Logs and Terminal in the browser. Earlier user observations of statistics and Services preceded this fix.
 
 Windows 11 Pro build 26300, SDK 10.0.405. See [progress](progress.md) for deployment and test evidence.
 

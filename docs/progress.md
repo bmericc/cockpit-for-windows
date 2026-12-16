@@ -135,3 +135,5 @@ Based on 4151af254. The reported windowsPanel crash occurred when the translatio
 ## 2026-12-16 — Service installer preview
 
 Based on 91ef0b6f5. Built a self-contained x64 MSI locally for the planned v0.1.0 tag. WiX validated the database. Read-only MSI inspection found ProductVersion 0.1.0, EXE 0.1.0.0, 202 files, ProgramFiles64Folder/Cockpit, service start type 2, LocalService and control events 163. Release build, 15 Python tests and Node dashboard locale tests passed. No installation, service changes or trust changes on the developer machine. The GitHub-hosted job covers install, restart and uninstall. A signed-in service browser session is still unverified.
+
+The [v0.1.0 tag workflow](https://github.com/bmericc/cockpit-for-windows/actions/runs/49779524159) at 2e68aba7a passed on windows-2025. GitHub built the MSI, checked service installation, loopback binding, HTTPS login form with self-signed trust bypassed in CI, certificate reuse after restart, HTTP redirects and uninstallation, then uploaded the MSI and checksum. The local build also derived 0.1.0 from the exact tag without a version argument. No public Release was published.
