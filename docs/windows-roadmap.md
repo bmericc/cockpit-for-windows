@@ -45,7 +45,7 @@ The C `cockpit-ws` implementation remains the behavior reference. The experiment
 
 - Keep Negotiate for Windows browser sessions where it succeeds. Investigate local, domain, Windows Hello and passwordless cases; record exact supported login paths. Do not introduce an account database or store passwords.
 - Replace the single-user process-SID restriction with a reviewed per-user token/process model before Windows Service hosting. Check caller SID on every channel and fail closed if token creation or impersonation fails.
-- Add session expiry, logout, WebSocket reauthentication policy, origin/CSRF checks and audit events. Bind loopback by default. Add local HTTPS with an explicit certificate and trust/rotation instructions; remote access remains disabled until reviewed TLS and scoped firewall configuration exist.
+- Add session expiry, logout, WebSocket reauthentication policy, origin/CSRF checks and audit events. Bind loopback by default. Add local HTTPS with an explicit certificate and trust/rotation instructions; keep access beyond the local subnet disabled.
 
 **Exit:** unauthorized and cross-user requests fail, an authenticated browser session survives reconnect and expires, and Windows 11 security tests cover denial and cleanup. No service or remote listener is installed in this phase.
 
@@ -83,4 +83,4 @@ For local installs generate a unique non-exportable server key on the target mac
 
 ## Installer preview
 
-The first x64 MSI uses the release tag for versioning, the LocalService identity and loopback HTTPS. See [installer notes](windows-installer.md). Validate authenticated command execution in session 0, upgrades and certificate trust before broader distribution. Code signing, service certificate lifecycle tooling and opt-in LAN configuration remain open.
+The first x64 MSI uses the release tag for versioning, the LocalService identity and loopback HTTPS. See [installer notes](windows-installer.md). Validate authenticated command execution in session 0, upgrades and certificate trust before broader distribution. v0.1.1 adds opt-in LAN access for private IPv4 subnets. Code signing and service certificate lifecycle tooling remain open.

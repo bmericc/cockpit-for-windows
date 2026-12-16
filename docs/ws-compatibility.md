@@ -5,7 +5,7 @@ Superseded auth/bind decisions: ADR 0002 -> ADR 0003.
 
 | Upstream gateway responsibility | Windows experiment |
 | --- | --- |
-| Bind/listen | Kestrel HTTP/1.1 on loopback as a service, all interfaces when interactive, port 9090. Only TLS reaches the application. Plain GET/HEAD receive 308 to HTTPS on localhost or the destination IP. Authorization, Upgrade and other methods receive 400 over HTTP. |
+| Bind/listen | Kestrel HTTP/1.1 on loopback as a service with optional same-subnet private IPv4 listeners, all interfaces when interactive, port 9090. Only TLS reaches the application. Plain GET/HEAD receive 308 to HTTPS on localhost or the destination IP. Authorization, Upgrade and other methods receive 400 over HTTP. |
 | Authentication | HTTP Basic against local Windows accounts via `LogonUser`; per-(IP,user) failure throttle |
 | Login | `GET /cockpit/login` -> `Set-Cookie: cockpit=<token>`, 401 on bad credentials, 429 after repeated failures |
 | WebSocket `/cockpit/socket` | Subprotocol `cockpit1`; server sends `init` first; exact-origin check against the request's own scheme+host |

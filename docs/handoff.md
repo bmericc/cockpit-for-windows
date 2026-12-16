@@ -1,5 +1,7 @@
 # Windows handoff · 2026-12-16
 
+**v0.1.1** - [Hosted preflight](https://github.com/bmericc/cockpit-for-windows/actions/runs/49785100148) passed at 515ff0f54. Check a second device on a trusted subnet after opting into LAN access. Verify the certificate before signing in.
+
 **Next task** — The [v0.1.0 installer run](https://github.com/bmericc/cockpit-for-windows/actions/runs/49779524159) passed install, restart and removal at 2e68aba7a. See [installer notes](windows-installer.md). Test service sign-in, user identity and PowerShell in a clean VM. The original Launcher is a separate interactive deployment. Verify authenticated PowerShell spawning after removing the startup desktop permission changes. Check two metric refreshes, Services, Logs and Terminal in the browser. Earlier user observations of statistics and Services preceded this fix.
 
 Windows 11 Pro build 26300, SDK 10.0.405. See [progress](progress.md) for deployment and test evidence.
@@ -35,7 +37,7 @@ Run all 15 tests (seven Windows-only). Compare Logs with Get-WinEvent -LogName S
 
 - On macOS, .NET SDK 10.0.100 built the gateway with zero warnings or errors. Seven tests passed and four skipped. Headless Chrome with fixtures checked rendering, filtering and cancellation.
 - The active path is `system/windows.js` → `cockpit.spawn` → authenticated `stream` → Windows PowerShell. The Python bridge runs separately. The test machine already has the Launcher executable. Its source was outside the feature commit.
-- The interactive gateway listens on all interfaces. The MSI service uses loopback only. Use an isolated test environment. See [gateway coverage](ws-compatibility.md) for session and transport limitations.
+- The interactive gateway listens on all interfaces. The MSI service defaults to loopback and supports optional private IPv4 LAN access from v0.1.1. Use an isolated test environment. See [gateway coverage](ws-compatibility.md) for session and transport limitations.
 Launcher deployment ff6892b1a verified on 9090. Chrome followed HTTP to the trusted localhost HTTPS login page. Authenticated checks remain pending.
 Login assets updated on Windows 11. At the next full deployment, verify the classic logo on a pre-22000 host. The host-based rewrite is built but not installed in the current Launcher binary.
 The Launcher now runs the rebuilt gateway with Windows edition detection, nested /user reply and CockpitLang catalog selection. Check Turkish Shell reload after sign-in. Verify the Turkish navigation and read-only SSH keys dialog after Gateway restart. Login and Shell HTML are cached at startup.
