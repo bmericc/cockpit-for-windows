@@ -1,5 +1,17 @@
 # Cockpit for Windows
 
+<p align="center">
+  <a href="https://github.com/bmericc/cockpit-for-windows/actions/workflows/windows-installer.yml"><img src="https://github.com/bmericc/cockpit-for-windows/actions/workflows/windows-installer.yml/badge.svg?event=push" alt="Windows installer and tests"></a>
+  <a href="https://github.com/bmericc/cockpit-for-windows/releases/latest"><img src="https://img.shields.io/github/v/release/bmericc/cockpit-for-windows" alt="Latest release"></a>
+  <a href="docs/windows-installer.md"><img src="https://img.shields.io/badge/Windows-x64%20MSI-0078D4" alt="Windows x64 MSI"></a>
+  <a href="src/windows/ws/Cockpit.Windows.Ws.csproj"><img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white" alt=".NET 10"></a>
+  <a href="https://cockpit-project.org/"><img src="https://img.shields.io/badge/Cockpit-upstream-0066CC" alt="Upstream Cockpit"></a>
+  <a href="LICENSES/LGPL-2.1.txt"><img src="https://img.shields.io/badge/Windows%20port-LGPL--2.1--or--later-blue" alt="Windows port LGPL-2.1-or-later"></a>
+  <a href="https://github.com/sponsors/bmericc"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-ea4aaa?logo=githubsponsors" alt="Sponsor"></a>
+</p>
+
+**English** · [Türkçe](README.tr.md)
+
 Manage a Windows machine from your browser. Check CPU and memory usage, inspect system events, manage services and run PowerShell commands under your Windows account.
 
 ## Built on Cockpit

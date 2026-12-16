@@ -1,0 +1,30 @@
+name: Publish tested v0.1.0 installer
+on:
+  push:
+    branches: [main]
+    paths: [docs/releases/v0.1.0.md]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Publish the original tested artifact without changing its tag
+        run: |
+          set -euo pipefail
+          test "$(gh run view 49779524159 --json conclusion,headSha -q '.conclusion + ":" + .headSha')" = "success:2e68aba7a9600f00100e69ce4fb8b6baa2b84085"
+          test "$(gh api repos/$GH_REPO/commits/v0.1.0 --jq .sha)" = "2e68aba7a9600f00100e69ce4fb8b6baa2b84085"
+          gh run download 49779524159 -n Cockpit-v0.1.0-win-x64 -D original
+          cd original
+          sha256sum -c Cockpit-0.1.0-win-x64.msi.sha256
+          gh release create v0.1.0 --verify-tag --title 'Cockpit for Windows v0.1.0' \
+            --notes-file ../docs/releases/v0.1.0.md Cockpit-0.1.0-win-x64.msi Cockpit-0.1.0-win-x64.msi.sha256
