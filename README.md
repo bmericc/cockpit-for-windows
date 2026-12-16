@@ -26,7 +26,7 @@ The Windows port pairs those components with a .NET gateway, Windows authenticat
 2. Stop any standalone development Launcher using port 9090. Run the MSI as an administrator. It installs the **Cockpit** service in `C:\Program Files\Cockpit` and starts it automatically. No .NET SDK or desktop launcher is required.
 3. Open [https://localhost:9090](https://localhost:9090/). Verify the self-signed certificate before entering Windows credentials. See [installation and certificate guidance](docs/windows-installer.md).
 
-### Network access in v0.1.1
+### Network access since v0.1.1
 
 Local access is the default. To connect from another computer on a trusted network, select **Allow local network access** during installation or upgrade. Open `https://<windows-ip>:9090/` from the same subnet. Use the Windows machine’s private IPv4 address. The name `localhost` always points to the computer running the browser.
 
@@ -36,7 +36,9 @@ The v0.1.0 service accepts loopback connections only. Opening a firewall port al
 
 | Page | Windows integration |
 | --- | --- |
-| Overview | Host details, uptime and live CPU, memory, disk and network charts |
+| Overview | Installed service version, web UI fingerprint, host details and live CPU, memory, disk and network charts |
+| Storage | Volume usage, file systems and physical disks |
+| Networking | Interfaces, addresses, link speeds and traffic counters |
 | Services | Filter services and request a confirmed start or stop with your account’s permissions |
 | Logs | Search the 50 most recent Windows System events |
 | Terminal | Run single-line PowerShell commands in a persistent session |

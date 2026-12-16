@@ -36,7 +36,9 @@ Aynı alt ağdaki başka bir cihazdan bağlanırken Windows bilgisayarın özel 
 
 | Sayfa | İşlev |
 | --- | --- |
-| Genel bakış | Sistem bilgileri, çalışma süresi ve canlı performans grafikleri |
+| Genel bakış | Servis sürümü, web arayüzü dosya özeti, sistem bilgileri ve canlı performans grafikleri |
+| Depolama | Birimlerin doluluk oranı, dosya sistemleri ve fiziksel diskler |
+| Ağ | Arayüzler, adresler, bağlantı hızları ve trafik sayaçları |
 | Hizmetler | Duruma göre filtreleme, onayla başlatma ve durdurma |
 | Günlükler | Son 50 Windows sistem olayında arama |
 | Uçbirim | Kalıcı PowerShell oturumunda tek satırlı komutlar |
