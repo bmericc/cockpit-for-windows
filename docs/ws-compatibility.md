@@ -13,7 +13,7 @@ Superseded auth/bind decisions: ADR 0002 -> ADR 0003.
 | `superuser: "require"` | Always refused with `problem:"terminated"`; no elevation model |
 | Shell channels | `session-control` stays open without idle logout. Internal `dbus-json3` supplies limited bootstrap replies. Other unsupported payloads close with `not-supported` |
 | HTTP packages | Static `base1`, `shell` and `system` assets, generated manifests and `/@host/...` rewrites to local packages. No remote host selection |
-| Windows pages | Overview, Services and Logs use authenticated PowerShell streams. Logs reads up to 50 System events with Get-WinEvent and limits messages to 2048 characters plus an ellipsis. No native `metrics1` channel |
+| Windows pages | Overview, Storage, Networking, Services and Logs use authenticated PowerShell streams. Logs reads up to 50 System events with Get-WinEvent and limits messages to 2048 characters plus an ellipsis. No native `metrics1` channel |
 | Python bridge | Standalone P0 stdio experiment. Neither `/probe` nor `windows-host-info1` is wired into the gateway |
 | Hosting | Interactive or Windows Service integration through `UseWindowsService()`. Service installation and certificate access need separate validation |
 
@@ -30,3 +30,5 @@ The login page displays the host Windows edition before authentication, falling 
 The internal /user GetAll reply contains one output tuple with a property dictionary. Shell and base1 select packaged translations using CockpitLang with regional and base-language fallback. Login, menu and Windows pages include Turkish labels for CockpitLang=tr-tr. Native messages and event content retain their source language. The SSH keys dialog lists public key file names and SHA256 fingerprints from the signed-in Windows profile plus ssh-agent status. No private key management or agent control.
 
 Dashboard metrics use Win32_Processor.LoadPercentage when the formatted CPU total is unavailable. Missing CPU, disk and network samples leave chart gaps and do not block memory or uptime updates.
+
+Storage lists logical volumes and physical drives. Networking lists adapter totals and IP configuration. Both are read-only. Overview falls back to direct PhysicalDisk or LogicalDisk counters and timed .NET interface byte deltas over a shared one-second sampling interval. Driver-reported zero totals can make traffic appear idle.

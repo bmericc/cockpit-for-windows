@@ -20,6 +20,16 @@
                 }
             ]
         },
+        "storage": {
+            "label": "Storage",
+            "order": 30,
+            "keywords": [{ "matches": ["disk", "volume", "drive"] }]
+        },
+        "networking": {
+            "label": "Networking",
+            "order": 40,
+            "keywords": [{ "matches": ["network", "ethernet", "ip", "dns"] }]
+        },
         "services": {
             "label": "Services",
             "order": 100

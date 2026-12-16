@@ -12,6 +12,10 @@
 .windows button:enabled {cursor:pointer;color:var(--pf-t--global--text--color--link--default,#06c);border-color:currentColor}
 .windows button:enabled:hover {background:#2684ff18}
 .windows table {width:100%;text-align:left}
+.windows #devices section + section {margin-top:20px}
+.windows #devices table {margin-top:12px;min-width:36rem}
+.windows #devices td {overflow-wrap:anywhere;min-width:6rem}
+.windows #devices progress {display:block;accent-color:#2684ff;width:100%;height:10px;margin-top:4px}
 .windows th,.windows td {padding:12px 6px;border-bottom:1px solid #8885}
 .windows #operation {margin:12px 0}
 .windows #count {margin-left:12px}

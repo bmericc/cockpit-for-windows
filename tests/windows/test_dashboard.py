@@ -82,11 +82,14 @@ class DashboardTests(unittest.TestCase):
             self.assertIsInstance(event['id'], int)
             self.assertIsInstance(event['message'], str)
 
-    def query(self, name, prelude=''):
+    def query(self, name, prelude='', replacements=None):
         def template(key):
             return re.search(r'const ' + key + r' = `([^`]+)`;', JS).group(1)
 
         command = template('command').replace('${script}', prelude + '\n' + template(name))
+        for original, fixture in (replacements or {}).items():
+            self.assertIn(original, command)
+            command = command.replace(original, fixture)
         self.assertNotRegex(command, r'(?i)(start|stop)-service')
         output = subprocess.check_output(
             ['powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
@@ -124,11 +127,45 @@ class DashboardTests(unittest.TestCase):
         }
         """
         for source, expected in [(stub, 42), (stub.replace('LoadPercentage=42', 'LoadPercentage=$null'), None)]:
-            data = self.query('metrics', source)
+            data = self.query('metrics', source, {
+                '[Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()': '@()',
+                '[Diagnostics.PerformanceCounter]::new($category, $name, \'_Total\', $true)': "throw 'No counters'",
+            })
             self.assertEqual(data['cpu'], expected)
             self.assertEqual(data['used'], 60)
             for key in ['read', 'write', 'receive', 'send']:
                 self.assertIsNone(data[key])
+
+        fake = """
+        $interface = [pscustomobject]@{ OperationalStatus='Up'; NetworkInterfaceType='Ethernet'; count=0 }
+        $interface | Add-Member ScriptMethod GetIPStatistics {
+            $this.count++
+            [pscustomobject]@{ BytesReceived=1000*$this.count; BytesSent=2000*$this.count }
+        }
+        function New-TestCounter($name) {
+            $obj = [pscustomobject]@{ name=$name }
+            $obj | Add-Member ScriptMethod NextValue { if ($this.name -like '*Read*') { 123 } else { 456 } }
+            $obj | Add-Member ScriptMethod Dispose {}
+            $obj
+        }
+        """
+        data = self.query('metrics', stub + fake, {
+            '[Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()': '@($interface)',
+            '[Diagnostics.PerformanceCounter]::new($category, $name, \'_Total\', $true)': 'New-TestCounter $name',
+            '[Diagnostics.Stopwatch]::StartNew()': '[pscustomobject]@{Elapsed=@{TotalSeconds=2}}',
+        })
+        self.assertEqual([data[k] for k in ('read', 'write', 'receive', 'send')], [123, 456, 500, 1000])
+
+    @unittest.skipUnless(sys.platform == 'win32', 'requires Windows PowerShell')
+    def test_devices(self):
+        storage = self.query('storageList')
+        self.assertTrue(any(v['Size'] > 0 for v in storage['volumes'] if v['Size']))
+        self.assertIsInstance(storage['disks'], list)
+        adapters = self.query('networkList')
+        self.assertIsInstance(adapters, list)
+        for adapter in adapters:
+            self.assertTrue(adapter['name'])
+            self.assertIn('addresses', adapter)
 
     @unittest.skipUnless(sys.platform == 'win32', 'requires Windows service manager')
     def test_services(self):

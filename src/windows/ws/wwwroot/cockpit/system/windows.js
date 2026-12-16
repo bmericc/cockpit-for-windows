@@ -4,7 +4,10 @@
     const t = typeof window.windowsText === 'function' ? window.windowsText : text => text;
     const overview = get('overview');
     const logs = get('logs');
-    const root = overview || logs || get('services');
+    const storage = get('storage');
+    const networking = get('networking');
+    const devices = storage || networking;
+    const root = overview || logs || devices || get('services');
     const node = (tag, text) => {
         const item = document.createElement(tag);
         item.textContent = text;
@@ -52,10 +55,94 @@
             send = $null
             uptime = [math]::Floor(((Get-Date) - $os.LastBootUpTime).TotalMinutes)
         }
-        if ($net) {
+        if ($net -and $null -ne $net.BytesReceivedPersec -and $null -ne $net.BytesSentPersec) {
             $result.receive = ($net | Measure-Object BytesReceivedPersec -Sum).Sum
             $result.send = ($net | Measure-Object BytesSentPersec -Sum).Sum
         }
+
+        # Read Perflib directly when the WMI performance classes are missing.
+        $counters = @()
+        if ($null -eq $result.read -or $null -eq $result.write) {
+            foreach ($category in 'PhysicalDisk','LogicalDisk') {
+                try {
+                    foreach ($name in 'Disk Read Bytes/sec','Disk Write Bytes/sec') {
+                        $counter = [Diagnostics.PerformanceCounter]::new($category, $name, '_Total', $true)
+                        $counters += $counter
+                        $null = $counter.NextValue()
+                    }
+                    break
+                } catch {
+                    foreach ($counter in $counters) { $counter.Dispose() }
+                    $counters = @()
+                }
+            }
+        }
+        $adapters = @()
+        if ($null -eq $result.receive -or $null -eq $result.send) {
+            try {
+                foreach ($nic in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+                    if ($nic.OperationalStatus -ne 'Up' -or $nic.NetworkInterfaceType -eq 'Loopback') { continue }
+                    try {
+                        $before = $nic.GetIPStatistics()
+                        $adapters += @{ nic = $nic; before = $before; clock = [Diagnostics.Stopwatch]::StartNew() }
+                    } catch { continue }
+                }
+            } catch { $adapters = @() }
+        }
+        if ($counters.Count -or $adapters.Count) { Start-Sleep -Milliseconds 1000 }
+        if ($counters.Count) {
+            try {
+                $readRate = $counters[0].NextValue()
+                $writeRate = $counters[1].NextValue()
+                $result.read = $readRate
+                $result.write = $writeRate
+            } catch {
+                # Keep unavailable rates null.
+            } finally {
+                foreach ($counter in $counters) { $counter.Dispose() }
+            }
+        }
+        foreach ($adapter in $adapters) {
+            try {
+                $after = $adapter.nic.GetIPStatistics()
+                $seconds = $adapter.clock.Elapsed.TotalSeconds
+                $rx = $after.BytesReceived - $adapter.before.BytesReceived
+                $tx = $after.BytesSent - $adapter.before.BytesSent
+                if ($rx -lt 0 -or $tx -lt 0 -or $seconds -le 0) { continue }
+                $result.receive += $rx / $seconds
+                $result.send += $tx / $seconds
+            } catch { continue }
+        }
+    `;
+
+    const storageList = `
+        $result = @{
+            volumes = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType = 3 OR DriveType = 2' |
+                Select-Object DeviceID,VolumeName,FileSystem,Size,FreeSpace)
+            disks = @(Get-CimInstance Win32_DiskDrive |
+                Select-Object Index,Model,InterfaceType,Size,Partitions,Status)
+        }
+    `;
+
+    const networkList = `
+        $result = @([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            Where-Object NetworkInterfaceType -ne 'Loopback' | ForEach-Object {
+                $nic = $_
+                $ip = $null
+                $stats = $null
+                try { $ip = $nic.GetIPProperties() } catch {}
+                try { $stats = $nic.GetIPStatistics() } catch {}
+                [pscustomobject]@{
+                    name = $nic.Name
+                    status = $nic.OperationalStatus.ToString()
+                    speed = $nic.Speed
+                    addresses = ($ip.UnicastAddresses | ForEach-Object { $_.Address.IPAddressToString }) -join ', '
+                    gateway = ($ip.GatewayAddresses | ForEach-Object { $_.Address.IPAddressToString }) -join ', '
+                    dns = ($ip.DnsAddresses | ForEach-Object { $_.IPAddressToString }) -join ', '
+                    received = $stats.BytesReceived
+                    sent = $stats.BytesSent
+                }
+            })
     `;
 
     const inventory = `
@@ -212,6 +299,69 @@
         }
     }
 
+    function bytes(value) {
+        if (value == null) return '—';
+        const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+        let i = 0;
+        while (value >= 1024 && i < units.length - 1) { value /= 1024; i++; }
+        return value.toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' ' + units[i];
+    }
+
+    function deviceTable(title, headers, rows) {
+        const section = node('section');
+        section.append(node('h2', t(title)));
+        if (!rows.length) {
+            section.append(node('p', t('No data')));
+            return section;
+        }
+        const table = node('table');
+        table.setAttribute('aria-label', t(title));
+        const head = table.createTHead().insertRow();
+        headers.forEach(label => head.append(node('th', t(label))));
+        const body = table.createTBody();
+        for (const values of rows) {
+            const row = body.insertRow();
+            for (const value of values) {
+                const cell = row.insertCell();
+                if (value instanceof HTMLElement) cell.append(value);
+                else cell.textContent = value === '' || value == null ? '—' : value;
+            }
+        }
+        section.append(table);
+        return section;
+    }
+
+    function usage(volume) {
+        if (!volume.Size || volume.FreeSpace == null) return '—';
+        const used = volume.Size - volume.FreeSpace;
+        const box = node('div', bytes(used));
+        const bar = node('progress');
+        bar.max = volume.Size;
+        bar.value = used;
+        bar.setAttribute('aria-label', volume.DeviceID + ' ' + t('Used'));
+        box.append(bar);
+        return box;
+    }
+
+    function renderDevices(data) {
+        const target = get('devices');
+        if (storage) {
+            target.replaceChildren(
+                deviceTable('Volumes', ['Volume', 'File system', 'Used', 'Free', 'Capacity'],
+                    data.volumes.map(v => [[v.DeviceID, v.VolumeName].filter(Boolean).join(' '),
+                        v.FileSystem, usage(v), bytes(v.FreeSpace), bytes(v.Size)])),
+                deviceTable('Physical disks', ['Disk', 'Model', 'Interface', 'Partitions', 'Capacity', 'Status'],
+                    data.disks.map(d => [d.Index, d.Model, d.InterfaceType, d.Partitions, bytes(d.Size), d.Status])));
+        } else {
+            target.replaceChildren(
+                deviceTable('Interfaces', ['Interface', 'Status', 'Link speed', 'Received', 'Sent'],
+                    data.map(n => [n.name, t(n.status), n.status === 'Up' && n.speed > 0
+                        ? n.speed / 1e6 + ' Mbps' : '—', bytes(n.received), bytes(n.sent)])),
+                deviceTable('Addresses', ['Interface', 'Addresses', 'Gateway', 'DNS'],
+                    data.map(n => [n.name, n.addresses, n.gateway, n.dns])));
+        }
+    }
+
     async function refresh() {
         clearTimeout(timer);
         if (busy || cockpit.hidden || document.hidden) return;
@@ -219,6 +369,7 @@
         get('refresh').disabled = true;
         try {
             if (overview) renderMetrics(await query(metrics));
+            else if (devices) renderDevices(await query(storage ? storageList : networkList));
             else if (logs) events = await query(eventList);
             else services = await query(serviceList);
             get('updated').textContent = t('Updated') + ' ' + new Date().toLocaleTimeString();
@@ -228,14 +379,15 @@
             busy = false;
             get('refresh').disabled = false;
             if (logs) renderEvents();
-            else if (!overview) renderServices();
+            else if (!overview && !devices) renderServices();
             if (overview) timer = setTimeout(refresh, 5000);
         }
     }
 
+    const title = overview ? 'Overview' : logs ? 'Logs' : storage ? 'Storage' : networking ? 'Networking' : 'Services';
     root.className = 'windows';
     root.innerHTML = `
-        <header><h1>${t(overview ? 'Overview' : logs ? 'Logs' : 'Services')}</h1>
+        <header><h1>${t(title)}</h1>
         <span role="status" id="updated">${t('Loading…')}</span><button id="refresh">${t('Refresh')}</button></header>
     ` + (overview ? `
         <div class="metrics">${cards.map((name, i) => `
@@ -243,7 +395,7 @@
             <canvas width="600" height="120" aria-hidden="true"></canvas></section>`).join('')}</div>
         <section><h2>${t('System information')}</h2><dl><dt>${t('Uptime')}</dt><dd id="uptime">—</dd></dl>
         <dl id="facts">${t('Loading…')}</dl></section>
-    ` : logs ? `
+    ` : devices ? '<div id="devices"></div>' : logs ? `
         <section><h2>${t('System · Latest 50 events')}</h2>
         <input type="search" id="filter" placeholder="${t('Filter events')}" aria-label="${t('Filter events')}">
         <span id="count"></span>
@@ -256,7 +408,7 @@
         <tbody id="rows"></tbody></table></section>
     `);
     if (overview) loadInventory();
-    else get('filter').oninput = logs ? renderEvents : renderServices;
+    else if (!devices) get('filter').oninput = logs ? renderEvents : renderServices;
     get('refresh').onclick = () => {
         if (overview) loadInventory();
         refresh();

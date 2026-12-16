@@ -10,6 +10,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const panel = read('cockpit/system/windows.js');
 const locale = read('static/windows-i18n.js');
 for (const [id, en, tr] of [['overview', 'Overview', 'Genel bakış'],
+                            ['storage', 'Storage', 'Depolama'], ['networking', 'Networking', 'Ağ'],
                             ['services', 'Services', 'Hizmetler'], ['logs', 'Logs', 'Günlükler']]) {
     for (const mode of ['absent', 'invalid', 'blocked', 'english', 'turkish']) {
         const elements = { [id]: {}, refresh: {}, filter: {} };

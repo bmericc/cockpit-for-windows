@@ -151,3 +151,8 @@ Built the v0.1.1 candidate locally. Nine isolated checks of LanAccess.Allows pas
 ## Windows 10 missing performance classes
 
 After 2fd361a18, isolated optional counter queries and added a CPU fallback. All 16 Python tests passed locally including native Windows queries and simulated 0x80041010 with and without fallback data. Node locale checks passed. No authenticated Windows 10 browser test or deployment.
+
+## Windows storage and networking after 7f778f692
+
+Authenticated Chrome on Windows 10 Pro 19045 showed CPU and memory after the CPU fix, with missing disk and network rates. Added two read-only pages and independent fallback paths. Local Release build succeeded. Native queries listed one volume, one drive and seven non-loopback interfaces. Forced missing CIM performance classes produced nonzero disk rates. Network counters on the development host remained zero during a transfer. Deterministic fixtures verify rate math and unavailable counters. SSH public key rejected, no new deployment or remote service restart.
+All 17 Python tests and Node locale checks passed locally.
