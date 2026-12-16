@@ -128,6 +128,7 @@ class DashboardTests(unittest.TestCase):
         """
         for source, expected in [(stub, 42), (stub.replace('LoadPercentage=42', 'LoadPercentage=$null'), None)]:
             data = self.query('metrics', source, {
+                "[Diagnostics.PerformanceCounter]::new('Processor', '% Processor Time', '_Total', $true)": "throw 'No CPU'",
                 '[Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()': '@()',
                 '[Diagnostics.PerformanceCounter]::new($category, $name, \'_Total\', $true)': "throw 'No counters'",
             })

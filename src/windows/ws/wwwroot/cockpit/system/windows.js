@@ -37,59 +37,56 @@
         function Get-OptionalMetric($className) {
             try { Get-CimInstance $className -ErrorAction Stop } catch { return $null }
         }
-        $cpu = Get-OptionalMetric Win32_PerfFormattedData_PerfOS_Processor | Where-Object Name -eq '_Total'
-        $load = $cpu.PercentProcessorTime
-        if ($null -eq $load) {
-            $processors = Get-OptionalMetric Win32_Processor | Where-Object { $null -ne $_.LoadPercentage }
-            if ($processors) { $load = [math]::Round(($processors | Measure-Object LoadPercentage -Average).Average) }
+        # Avoid probing missing WMI performance classes on every refresh.
+        $cpuCounter = $null
+        try {
+            $cpuCounter = [Diagnostics.PerformanceCounter]::new('Processor', '% Processor Time', '_Total', $true)
+            $null = $cpuCounter.NextValue()
+        } catch {
+            if ($cpuCounter) { $cpuCounter.Dispose() }
+            $cpuCounter = $null
         }
-        $disk = Get-OptionalMetric Win32_PerfFormattedData_PerfDisk_PhysicalDisk | Where-Object Name -eq '_Total'
-        $net = Get-OptionalMetric Win32_PerfFormattedData_Tcpip_NetworkInterface
         $result = @{
-            cpu = $load
+            cpu = $null
             total = $os.TotalVisibleMemorySize
             used = $os.TotalVisibleMemorySize - $os.FreePhysicalMemory
-            read = $disk.DiskReadBytesPersec
-            write = $disk.DiskWriteBytesPersec
+            read = $null
+            write = $null
             receive = $null
             send = $null
             uptime = [math]::Floor(((Get-Date) - $os.LastBootUpTime).TotalMinutes)
         }
-        if ($net -and $null -ne $net.BytesReceivedPersec -and $null -ne $net.BytesSentPersec) {
-            $result.receive = ($net | Measure-Object BytesReceivedPersec -Sum).Sum
-            $result.send = ($net | Measure-Object BytesSentPersec -Sum).Sum
-        }
-
-        # Read Perflib directly when the WMI performance classes are missing.
         $counters = @()
-        if ($null -eq $result.read -or $null -eq $result.write) {
-            foreach ($category in 'PhysicalDisk','LogicalDisk') {
-                try {
-                    foreach ($name in 'Disk Read Bytes/sec','Disk Write Bytes/sec') {
-                        $counter = [Diagnostics.PerformanceCounter]::new($category, $name, '_Total', $true)
-                        $counters += $counter
-                        $null = $counter.NextValue()
-                    }
-                    break
-                } catch {
-                    foreach ($counter in $counters) { $counter.Dispose() }
-                    $counters = @()
+        foreach ($category in 'PhysicalDisk','LogicalDisk') {
+            try {
+                foreach ($name in 'Disk Read Bytes/sec','Disk Write Bytes/sec') {
+                    $counter = [Diagnostics.PerformanceCounter]::new($category, $name, '_Total', $true)
+                    $counters += $counter
+                    $null = $counter.NextValue()
                 }
+                break
+            } catch {
+                foreach ($counter in $counters) { $counter.Dispose() }
+                $counters = @()
             }
         }
         $adapters = @()
-        if ($null -eq $result.receive -or $null -eq $result.send) {
-            try {
-                foreach ($nic in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
-                    if ($nic.OperationalStatus -ne 'Up' -or $nic.NetworkInterfaceType -eq 'Loopback') { continue }
-                    try {
-                        $before = $nic.GetIPStatistics()
-                        $adapters += @{ nic = $nic; before = $before; clock = [Diagnostics.Stopwatch]::StartNew() }
-                    } catch { continue }
-                }
-            } catch { $adapters = @() }
+        try {
+            foreach ($nic in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+                if ($nic.OperationalStatus -ne 'Up' -or $nic.NetworkInterfaceType -eq 'Loopback') { continue }
+                try {
+                    $before = $nic.GetIPStatistics()
+                    $adapters += @{ nic = $nic; before = $before; clock = [Diagnostics.Stopwatch]::StartNew() }
+                } catch { continue }
+            }
+        } catch { $adapters = @() }
+        # All rate counters share the same sampling interval.
+        if ($cpuCounter -or $counters.Count -or $adapters.Count) { Start-Sleep -Milliseconds 1000 }
+        if ($cpuCounter) {
+            try { $result.cpu = [math]::Round($cpuCounter.NextValue()) }
+            catch { $result.cpu = $null }
+            finally { $cpuCounter.Dispose() }
         }
-        if ($counters.Count -or $adapters.Count) { Start-Sleep -Milliseconds 1000 }
         if ($counters.Count) {
             try {
                 $readRate = $counters[0].NextValue()
@@ -130,6 +127,22 @@
             $result.packets = $true
             $result.receive = $inPackets
             $result.send = $outPackets
+        }
+        if ($null -eq $result.cpu) {
+            $processors = Get-OptionalMetric Win32_Processor | Where-Object { $null -ne $_.LoadPercentage }
+            if ($processors) { $result.cpu = [math]::Round(($processors | Measure-Object LoadPercentage -Average).Average) }
+        }
+        if ($null -eq $result.read) {
+            $disk = Get-OptionalMetric Win32_PerfFormattedData_PerfDisk_PhysicalDisk | Where-Object Name -eq '_Total'
+            $result.read = $disk.DiskReadBytesPersec
+            $result.write = $disk.DiskWriteBytesPersec
+        }
+        if ($null -eq $result.receive) {
+            $net = Get-OptionalMetric Win32_PerfFormattedData_Tcpip_NetworkInterface
+            if ($net) {
+                $result.receive = ($net | Measure-Object BytesReceivedPersec -Sum).Sum
+                $result.send = ($net | Measure-Object BytesSentPersec -Sum).Sum
+            }
         }
     `;
 
@@ -395,6 +408,7 @@
     async function refresh() {
         clearTimeout(timer);
         if (busy || cockpit.hidden || document.hidden) return;
+        const started = Date.now();
         busy = true;
         get('refresh').disabled = true;
         try {
@@ -410,7 +424,7 @@
             get('refresh').disabled = false;
             if (logs) renderEvents();
             else if (!overview && !devices) renderServices();
-            if (overview) timer = setTimeout(refresh, 5000);
+            if (overview) timer = setTimeout(refresh, Math.max(1000, 5000 - (Date.now() - started)));
         }
     }
 
