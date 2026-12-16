@@ -175,3 +175,7 @@ Authenticated Chrome on Windows 11 retained an old menu in an existing tab despi
 
 [v0.1.2](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.2) published at 05cc9c8a9. [Installer run](https://github.com/bmericc/cockpit-for-windows/actions/runs/49818478114) passed. The downloaded x64 MSI matched the SHA-256 file and reported ProductVersion 0.1.2.
 Before tagging, authenticated Chrome showed v0.1.1 and web fingerprint c6308e89 on both test hosts. Reloading the stale Windows 11 tab restored Storage and Networking. Neither host was upgraded during publication.
+
+## Dependabot for the Windows port
+
+Added `.github/dependabot.yml`: monthly, grouped updates for NuGet (`src/windows/ws`) and GitHub Actions only. The three open npm/lint PRs inherited from upstream were closed earlier; two stale `dependabot/npm_and_yarn/*` branches remain and need deletion with a normal git push. Config validated as YAML only; Dependabot has not run yet. First run will show on the repository Insights > Dependency graph > Dependabot page.
