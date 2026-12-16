@@ -1,0 +1,78 @@
+{
+    "name": "system",
+    "requires": {
+        "cockpit": "265"
+    },
+    "menu": {
+        "index": {
+            "label": "Overview",
+            "order": 10,
+            "keywords": [
+                {
+                    "matches": [
+                        "metrics",
+                        "cpu",
+                        "memory",
+                        "network",
+                        "disk",
+                        "performance"
+                    ]
+                }
+            ]
+        },
+        "services": {
+            "label": "Services",
+            "order": 100
+        },
+        "logs": {
+            "label": "Logs",
+            "order": 20,
+            "docs": [
+                {
+                    "label": "Reviewing logs",
+                    "url": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/configuring_basic_system_settings/assembly_troubleshooting-problems-using-log-files_configuring-basic-system-settings#reviewing-logs-in-the-web-console_reviewing-logs"
+                }
+            ],
+            "keywords": [
+                {
+                    "matches": [
+                        "journal",
+                        "warning",
+                        "error",
+                        "debug"
+                    ]
+                },
+                {
+                    "matches": [
+                        "crash",
+                        "coredump"
+                    ],
+                    "goto": "?tag=systemd-coredump"
+                }
+            ]
+        }
+    },
+    "tools": {
+        "terminal": {
+            "label": "Terminal",
+            "keywords": [
+                {
+                    "matches": [
+                        "console",
+                        "command",
+                        "bash",
+                        "shell"
+                    ]
+                }
+            ],
+            "capabilities": [
+                "path"
+            ]
+        }
+    },
+    "libexecdir": "${libexecdir}",
+    "preload": [
+        "index"
+    ],
+    "content-security-policy": "img-src 'self' data:"
+}
