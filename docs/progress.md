@@ -175,3 +175,7 @@ Authenticated Chrome on Windows 11 retained an old menu in an existing tab despi
 
 [v0.1.2](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.2) published at 05cc9c8a9. [Installer run](https://github.com/bmericc/cockpit-for-windows/actions/runs/49818478114) passed. The downloaded x64 MSI matched the SHA-256 file and reported ProductVersion 0.1.2.
 Before tagging, authenticated Chrome showed v0.1.1 and web fingerprint c6308e89 on both test hosts. Reloading the stale Windows 11 tab restored Storage and Networking. Neither host was upgraded during publication.
+
+## Code signing follow-up
+
+The maintainer confirmed submitting the SignPath Foundation application for open-source code signing. Approval has not been confirmed. The v0.1.2 release shipped unsigned.
