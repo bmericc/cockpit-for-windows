@@ -1,10 +1,36 @@
 # Cockpit for Windows
 
-This experimental Windows port serves the Cockpit login and Shell through a .NET gateway. Overview, Services, Logs and Terminal use Windows PowerShell under the signed-in account.
+Manage a Windows machine from your browser. Check CPU and memory usage, inspect system events, manage services and run PowerShell commands under your Windows account.
 
-## Windows installer
+## Built on Cockpit
 
-The x64 MSI installs a self-contained gateway in `C:\Program Files\Cockpit` as the automatic **Cockpit** Windows service. No desktop launcher or .NET SDK is needed on the target. See [installation, TLS and versioning](docs/windows-installer.md) before installing this preview.
+This independent community port builds on [Cockpit](https://cockpit-project.org/), the web console for Linux servers. Many thanks to the [Cockpit contributors](https://github.com/cockpit-project/cockpit/graphs/contributors) for the Shell, browser client, login design, translations and protocol that make this port possible.
+
+The Windows port pairs those components with a .NET gateway, Windows authentication and PowerShell-backed pages. It is maintained separately from the [upstream project](https://github.com/cockpit-project/cockpit). For Linux installations, use [Cockpit’s official instructions](https://cockpit-project.org/running.html).
+
+## Install on Windows x64
+
+1. Download the MSI and matching SHA-256 file from [GitHub Releases](https://github.com/bmericc/cockpit-for-windows/releases). This preview is unsigned. Check the download with `Get-FileHash` before installing.
+2. Stop any standalone development Launcher using port 9090. Run the MSI as an administrator. It installs the **Cockpit** service in `C:\Program Files\Cockpit` and starts it automatically. No .NET SDK or desktop launcher is required.
+3. Open [https://localhost:9090](https://localhost:9090/). Verify the self-signed certificate before entering Windows credentials. See [installation and certificate guidance](docs/windows-installer.md).
+
+### Network access in v0.1.1
+
+Local access is the default. To connect from another computer on a trusted network, select **Allow local network access** during installation or upgrade. Open `https://<windows-ip>:9090/` from the same subnet. Use the Windows machine’s private IPv4 address. The name `localhost` always points to the computer running the browser.
+
+The v0.1.0 service accepts loopback connections only. Opening a firewall port alone cannot enable remote access. Never forward port 9090 to the internet.
+
+## What you can do
+
+| Page | Windows integration |
+| --- | --- |
+| Overview | Host details, uptime and live CPU, memory, disk and network charts |
+| Services | Filter services and request a confirmed start or stop with your account’s permissions |
+| Logs | Search the 50 most recent Windows System events |
+| Terminal | Run single-line PowerShell commands in a persistent session |
+| SSH keys | Inspect public key fingerprints and the OpenSSH agent status |
+
+For startup issues, check `Get-Service Cockpit` and `Get-NetTCPConnection -LocalPort 9090 -State Listen`. Remove the service through **Settings → Apps → Installed apps → Cockpit for Windows**.
 
 ## Development
 
@@ -15,7 +41,7 @@ dotnet build src/windows/ws
 py -3 -m unittest discover -s tests/windows -v
 ```
 
-See [development and Launcher checks](docs/windows-development.md) before starting the interactive gateway. It listens on all interfaces on port 9090. The installed service listens on loopback only. The development Launcher is external to this repository.
+See [development and Launcher checks](docs/windows-development.md) before starting the interactive gateway. It listens on all interfaces on port 9090. The development Launcher is external to this repository.
 
 ## Source and attribution
 
