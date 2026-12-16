@@ -1,24 +1,20 @@
 <!DOCTYPE html>
-<!--
-Copyright (C) 2015 Red Hat, Inc.
-SPDX-License-Identifier: LGPL-2.1-or-later
--->
+<!-- Copyright (C) 2015 Red Hat, Inc. SPDX-License-Identifier: LGPL-2.1-or-later -->
 <html id="system-logs-page">
-
 <head>
-  <title translate="yes">Journal</title>
-  <meta charset="utf-8" />
-  <link href="logs.css" rel="stylesheet" />
-  <script type="text/javascript" src="../base1/cockpit.js"></script>
-  <script src="../base1/po.js"></script>
-  <script src="po.js"></script>
+    <title translate="yes">Logs</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link href="logs.css" type="text/css" rel="stylesheet" />
+    <script src="../base1/cockpit.js"></script>
+    <script src="../base1/po.js"></script>
+    <script src="../manifests.js"></script>
+    <script defer src="windows.js"></script>
+    <script src="po.js"></script>
+  <link rel="stylesheet" href="windows.css" />
 </head>
 
-<body class="pf-v6-m-tabular-nums">
-  <div class="ct-page-fill" id="logs">
-  </div>
-
-  <script type="text/javascript" src="logs.js"></script>
+<body class="pf-v6-m-tabular-nums" id="logs-page">
+  <div class="ct-page-fill" id="logs"></div>
 </body>
-
 </html>

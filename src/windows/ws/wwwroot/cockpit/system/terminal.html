@@ -5,12 +5,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link href="terminal.css" type="text/css" rel="stylesheet" />
+    <link href="windows.css" rel="stylesheet" />
     <script src="../base1/cockpit.js"></script>
     <script src="../base1/po.js"></script>
     <script src="po.js"></script>
 </head>
-<body class="pf-v6-m-tabular-nums" hidden="true">
-    <div class="ct-page-fill" id="terminal"></div>
-    <script src="terminal.js"></script>
+<body class="pf-v6-m-tabular-nums">
+    <main class="windows" id="terminal">
+        <header><h1>Terminal</h1><span id="state" role="status">Windows PowerShell</span>
+            <button id="clear">Clear</button><button id="toggle">Connect</button></header>
+        <section>
+            <pre id="output" tabindex="0" aria-label="PowerShell output"></pre>
+            <form id="prompt"><label for="command">PS &gt;</label>
+                <input id="command" autocomplete="off" spellcheck="false" disabled>
+                <button id="run" disabled>Run</button></form>
+            <small>Single-line commands only. Disconnect ends the session. Full-screen programs and password prompts are unsupported.</small>
+        </section>
+    </main>
+    <script src="windows-terminal.js"></script>
 </body>
 </html>

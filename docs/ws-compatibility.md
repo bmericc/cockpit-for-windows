@@ -13,7 +13,7 @@ Superseded auth/bind decisions: ADR 0002 -> ADR 0003.
 | `superuser: "require"` | Always refused with `problem:"terminated"`; no elevation model |
 | Shell channels | `session-control` stays open without idle logout. Internal `dbus-json3` supplies limited bootstrap replies. Other unsupported payloads close with `not-supported` |
 | HTTP packages | Static `base1`, `shell` and `system` assets, generated manifests and `/@host/...` rewrites to local packages. No remote host selection |
-| Windows pages | Overview and Services use PowerShell via authenticated streams. No native `metrics1` channel |
+| Windows pages | Overview, Services and Logs use authenticated PowerShell streams. Logs reads up to 50 System events with Get-WinEvent and limits messages to 2048 characters plus an ellipsis. No native `metrics1` channel |
 | Python bridge | Standalone P0 stdio experiment. Neither `/probe` nor `windows-host-info1` is wired into the gateway |
 | Hosting | Interactive or Windows Service integration through `UseWindowsService()`. Service installation and certificate access need separate validation |
 
@@ -22,3 +22,5 @@ Superseded auth/bind decisions: ADR 0002 -> ADR 0003.
 The in-memory session retains the account password. Expiration is checked on token lookup after eight hours. An open socket has no equivalent expiry check. Input and output queues are unbounded. Listener scope, certificate trust and rotation, session revocation and resource limits need review before deployment.
 
 See the [Windows handoff](handoff.md) for current verification status.
+
+The Windows Terminal page uses a persistent PowerShell process over a binary stream with line input. No PTY, full-screen programs or password prompts. Gateway startup no longer modifies desktop permissions. Cross-user and service-hosted spawning require separate validation.

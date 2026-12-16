@@ -2,7 +2,8 @@
 (function windowsPanel(){
     const get = id => document.getElementById(id);
     const overview = get('overview');
-    const root = overview || get('services');
+    const logs = get('logs');
+    const root = overview || logs || get('services');
     const node = (tag, text) => {
         const item = document.createElement(tag);
         item.textContent = text;
@@ -59,6 +60,34 @@
             BIOS = $bios.SMBIOSBIOSVersion
         }
     `;
+
+    const eventList = `
+        $result = @(Get-WinEvent -LogName System -MaxEvents 50 | ForEach-Object {
+            $message = try { [string]$_.Message } catch { '' }
+            if ($message.Length -gt 2048) { $message = $message.Substring(0, 2048) + '…' }
+            [pscustomobject]@{
+                time = $_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')
+                level = $_.LevelDisplayName
+                source = $_.ProviderName
+                id = $_.Id
+                message = $message
+            }
+        })
+    `;
+
+    let events = [];
+    function renderEvents() {
+        const term = get('filter').value.toLowerCase();
+        const rows = events.filter(event => Object.values(event).join(' ').toLowerCase().includes(term));
+        get('count').textContent = rows.length + ' / ' + events.length;
+        get('rows').replaceChildren(...rows.map(event => {
+            const row = document.createElement('tr');
+            for (const value of [event.time, event.level, event.source, event.id, event.message]) {
+                row.append(node('td', value ?? '—'));
+            }
+            return row;
+        }));
+    }
 
     const serviceList = `
         $result = @(Get-Service | Sort-Object DisplayName | ForEach-Object {
@@ -176,6 +205,7 @@
         get('refresh').disabled = true;
         try {
             if (overview) renderMetrics(await query(metrics));
+            else if (logs) events = await query(eventList);
             else services = await query(serviceList);
             get('updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
         } catch (error) {
@@ -183,14 +213,15 @@
         } finally {
             busy = false;
             get('refresh').disabled = false;
-            if (!overview) renderServices();
+            if (logs) renderEvents();
+            else if (!overview) renderServices();
             if (overview) timer = setTimeout(refresh, 5000);
         }
     }
 
     root.className = 'windows';
     root.innerHTML = `
-        <header><h1>${overview ? 'Overview' : 'Services'}</h1>
+        <header><h1>${overview ? 'Overview' : logs ? 'Logs' : 'Services'}</h1>
         <span role="status" id="updated">Loading…</span><button id="refresh">Refresh</button></header>
     ` + (overview ? `
         <div class="metrics">${cards.map((name, i) => `
@@ -198,6 +229,12 @@
             <canvas width="600" height="120" aria-hidden="true"></canvas></section>`).join('')}</div>
         <section><h2>System information</h2><dl><dt>Uptime</dt><dd id="uptime">—</dd></dl>
         <dl id="facts">Loading…</dl></section>
+    ` : logs ? `
+        <section><h2>System · Latest 50 events</h2>
+        <input type="search" id="filter" placeholder="Filter events" aria-label="Filter events">
+        <span id="count"></span>
+        <table><thead><tr><th>Time</th><th>Level</th><th>Source</th><th>ID</th><th>Message</th></tr></thead>
+        <tbody id="rows"></tbody></table></section>
     ` : `
         <section><input type="search" id="filter" placeholder="Filter services" aria-label="Filter services">
         <span id="count"></span><p id="operation" role="status"></p>
@@ -205,7 +242,7 @@
         <tbody id="rows"></tbody></table></section>
     `);
     if (overview) loadInventory();
-    else get('filter').oninput = renderServices;
+    else get('filter').oninput = logs ? renderEvents : renderServices;
     get('refresh').onclick = () => {
         if (overview) loadInventory();
         refresh();

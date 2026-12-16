@@ -1,6 +1,8 @@
 # Windows handoff · 2026-12-16
 
-**Next task** — Verify the new Overview and Services pages on Windows. The user confirmed login and the dashboard shell before the new pages landed. Native page data and service actions remain unverified.
+**Next task** — Verify authenticated PowerShell spawning after removing the startup desktop permission changes. Check two metric refreshes, Services, Logs and Terminal in the browser. Earlier user observations of statistics and Services preceded this fix.
+
+Windows 11 Pro build 26300, SDK 10.0.405. See [progress](progress.md) for deployment and test evidence.
 
 ## Windows test machine
 
@@ -16,7 +18,7 @@ dotnet build src/windows/ws
 python -m unittest discover -s tests/windows -v
 ```
 
-The current suite has 11 tests. Four require Windows. The dashboard tests run read-only PowerShell queries directly. They do not exercise the authenticated WebSocket. See [development checks](windows-development.md) before launching the gateway.
+Run all 13 tests (six Windows-only). Compare Logs with Get-WinEvent -LogName System -MaxEvents 50. Verify Terminal with Get-Date, a variable across commands, and Disconnect. Direct tests do not exercise the authenticated WebSocket.
 
 ## Browser acceptance
 

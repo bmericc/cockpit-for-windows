@@ -15,3 +15,6 @@
 .windows th,.windows td {padding:12px 6px;border-bottom:1px solid #8885}
 .windows #operation {margin:12px 0}
 .windows #count {margin-left:12px}
+.windows #output {height:calc(100vh - 250px);min-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#151515;color:#f0f0f0;padding:16px;font:14px/1.5 Consolas,monospace}
+.windows #prompt {display:flex;align-items:center;gap:10px;margin:12px 0}
+.windows #command {flex:1;min-width:0;font-family:Consolas,monospace}

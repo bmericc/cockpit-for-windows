@@ -12,13 +12,35 @@ JS = (SYSTEM / 'windows.js').read_text(encoding='utf-8')
 
 
 class DashboardTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'win32', 'requires Windows PowerShell')
+    def test_terminal(self):
+        script = (SYSTEM / 'windows-terminal.js').read_text(encoding='utf-8')
+        shell = re.search(r'const shell = `([^`]+)`;', script).group(1)
+        output = subprocess.check_output(
+            ['powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', shell],
+            input="$sample = 'İstanbul'\n$sample + (20 + 22)\nthrow 'test-error'\n6 * 7\n".encode(),
+            timeout=30).decode('utf-8').splitlines()
+        self.assertIn('İstanbul42', output)
+        self.assertIn('test-error', output)
+        self.assertIn('42', output)
+
     def test_pages(self):
         manifest = json.loads((SYSTEM / 'manifest.json').read_text())
-        for page in ['index', 'services']:
+        for page in ['index', 'services', 'logs']:
             self.assertIn(page, manifest['menu'])
             html = (SYSTEM / (page + '.html')).read_text()
             self.assertIn('src="windows.js"', html)
             self.assertIn('href="windows.css"', html)
+
+    @unittest.skipUnless(sys.platform == 'win32', 'requires Windows Event Log')
+    def test_events(self):
+        events = self.query('eventList')
+        self.assertIsInstance(events, list)
+        self.assertLessEqual(len(events), 50)
+        for event in events:
+            self.assertTrue(event['source'])
+            self.assertIsInstance(event['id'], int)
+            self.assertIsInstance(event['message'], str)
 
     def query(self, name):
         def template(key):

@@ -4,7 +4,7 @@
 
 1. Complete [Windows dashboard verification](handoff.md) for commit `7a96fbd63`. The current gateway serves the Shell and uses authenticated PowerShell streams for Overview, metrics and Services. The old probe and Negotiate flow are retired.
 2. Cover permission failures and cancellation, then validate service controls with a disposable test service. Review password retention, WebSocket expiry, bounded queues, listener scope and TLS before deployment.
-3. Proposed follow-up modules include processes, Event Log, interactive PowerShell, storage, networking, accounts, Windows Update, IIS and Hyper-V. Confirm priorities after native validation.
+3. Validate System events and the line-based PowerShell console. Proposed follow-up modules include processes, additional event channels, ConPTY support, storage, networking, accounts, Windows Update, IIS and Hyper-V.
 
 ## Historical implementation plan
 

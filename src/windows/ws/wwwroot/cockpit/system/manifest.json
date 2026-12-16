@@ -27,27 +27,14 @@
         "logs": {
             "label": "Logs",
             "order": 20,
-            "docs": [
-                {
-                    "label": "Reviewing logs",
-                    "url": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/configuring_basic_system_settings/assembly_troubleshooting-problems-using-log-files_configuring-basic-system-settings#reviewing-logs-in-the-web-console_reviewing-logs"
-                }
-            ],
             "keywords": [
                 {
                     "matches": [
-                        "journal",
+                        "events",
                         "warning",
                         "error",
-                        "debug"
+                        "system"
                     ]
-                },
-                {
-                    "matches": [
-                        "crash",
-                        "coredump"
-                    ],
-                    "goto": "?tag=systemd-coredump"
                 }
             ]
         }

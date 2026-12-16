@@ -78,14 +78,6 @@ builder.WebHost.ConfigureKestrel(options =>
 
 var app = builder.Build();
 
-// Needed so a session-0 Windows Service can still spawn a process onto the
-// interactive user's WinSta0/Default desktop (see NativeSpawn below). The
-// 0xC0000142 crash this was once blamed for (see git history) turned out to
-// be Kaspersky flagging the scheduled-task launch mechanism itself, not this
-// code -- confirmed by a trivial `whoami` scheduled task crashing the exact
-// same way with Kaspersky active and working with it disabled.
-NativeSpawn.GrantSessionAccess(app.Logger);
-
 // Static shell/login pages, not an upstream Cockpit shell port: see
 // docs/adr/0003-cockpit-ws-contract.md. wwwroot content is served
 // unauthenticated except the shell itself: unlike /cockpit/socket, a plain
@@ -974,18 +966,7 @@ sealed class LoginThrottle
     public void RecordSuccess(string remote, string user) => _failures.TryRemove(remote + "|" + user, out _);
 }
 
-// Cross-user process spawn via LogonUserW + CreateProcessAsUserW, bypassing
-// .NET's built-in ProcessStartInfo.UserName/Password path (which goes
-// through CreateProcessWithLogonW under the hood and leaves no way to
-// target a specific window station/desktop or to run the child under a
-// *different* logon than the caller's own session). The original failure
-// mode on this path was cmd.exe exiting 0xC0000142 (STATUS_DLL_INIT_FAILED)
-// with no output: a console-subsystem child cannot initialize across a
-// session boundary (see docs/adr/0003-cockpit-ws-contract.md). Running the
-// gateway itself in session 1 (the scheduled-task workaround used for every
-// test so far) sidesteps that entirely; CreateProcessAsUserW targeting
-// "winsta0\\default" plus GrantSessionAccess()'s ACL grant is what instead
-// makes this work from *session 0* -- a real Windows Service -- too.
+// Spawn under the authenticated identity. Do not alter the interactive desktop ACL.
 static class NativeSpawn
 {
     private const int StartfUseStdHandles = 0x100;
@@ -1069,204 +1050,6 @@ static class NativeSpawn
 
     [DllImport("userenv.dll", SetLastError = true)]
     private static extern bool UnloadUserProfile(IntPtr token, IntPtr profile);
-
-    // --- window station / default desktop access grant (KB165194 approach) ---
-
-    private const uint WinstaAllAccess = 0x37F;
-    private const uint DesktopAllAccess = 0x1FF; // STANDARD_RIGHTS_REQUIRED | all DESKTOP_* bits
-    private const int AclRevision = 2;
-    private const int DaclSecurityInformation = 4;
-
-    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern IntPtr OpenWindowStationW(string name, bool inherit, uint desiredAccess);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool CloseWindowStation(IntPtr handle);
-
-    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern IntPtr OpenDesktopW(string name, uint flags, bool inherit, uint desiredAccess);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool CloseDesktop(IntPtr handle);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool GetUserObjectSecurity(IntPtr handle, ref int securityInformation,
-        IntPtr securityDescriptor, uint length, out uint lengthNeeded);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool SetUserObjectSecurity(IntPtr handle, ref int securityInformation,
-        IntPtr securityDescriptor);
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool InitializeSecurityDescriptor(IntPtr securityDescriptor, uint revision);
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool GetSecurityDescriptorDacl(IntPtr securityDescriptor, out bool daclPresent,
-        out IntPtr dacl, out bool daclDefaulted);
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool SetSecurityDescriptorDacl(IntPtr securityDescriptor, bool daclPresent,
-        IntPtr dacl, bool daclDefaulted);
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool InitializeAcl(IntPtr acl, uint length, int revision);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct AclSizeInformation
-    {
-        public uint AceCount;
-        public uint AclBytesInUse;
-        public uint AclBytesFree;
-    }
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool GetAclInformation(IntPtr acl, ref AclSizeInformation info, uint infoLength, int infoClass);
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool GetAce(IntPtr acl, uint aceIndex, out IntPtr ace);
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool AddAce(IntPtr acl, int aclRevision, uint startingAceIndex, IntPtr aceList, uint aceListLength);
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool AddAccessAllowedAce(IntPtr acl, int aclRevision, uint accessMask, IntPtr sid);
-
-    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern bool ConvertStringSidToSidW(string stringSid, out IntPtr sid);
-
-    [DllImport("kernel32.dll")]
-    private static extern IntPtr LocalFree(IntPtr handle);
-
-    // Adds an Everyone ACE to WinSta0's and its Default desktop's DACL, same
-    // as every interactive session already implicitly grants its own logon
-    // access to. Idempotent in effect (a duplicate ACE just means another
-    // redundant allow), called once at startup, not per-spawn: this is what
-    // lets a *session-0* CreateProcessAsUserW child reach a real window
-    // station/desktop pair instead of failing to initialize.
-    public static void GrantSessionAccess(ILogger logger)
-    {
-        if (!ConvertStringSidToSidW("S-1-1-0", out var everyoneSid)) // Everyone
-        {
-            logger.LogWarning("Could not resolve the Everyone SID ({Error}); spawned processes may fail " +
-                "to start if this gateway is ever run as a session-0 Windows Service.", Marshal.GetLastWin32Error());
-            return;
-        }
-        try
-        {
-            var winsta = OpenWindowStationW("WinSta0", false, 0x000F0000 /* READ_CONTROL */ | 0x00040000 /* WRITE_DAC */);
-            if (winsta != IntPtr.Zero)
-            {
-                try { GrantAccess(winsta, everyoneSid, WinstaAllAccess, logger, "WinSta0"); }
-                finally { CloseWindowStation(winsta); }
-            }
-            else
-            {
-                logger.LogWarning("Could not open WinSta0 ({Error}).", Marshal.GetLastWin32Error());
-            }
-
-            var desktop = OpenDesktopW("Default", 0, false, 0x000F0000 | 0x00040000);
-            if (desktop != IntPtr.Zero)
-            {
-                try { GrantAccess(desktop, everyoneSid, DesktopAllAccess, logger, "WinSta0\\Default"); }
-                finally { CloseDesktop(desktop); }
-            }
-            else
-            {
-                logger.LogWarning("Could not open the Default desktop ({Error}).", Marshal.GetLastWin32Error());
-            }
-        }
-        finally
-        {
-            LocalFree(everyoneSid);
-        }
-    }
-
-    private static void GrantAccess(IntPtr handle, IntPtr sid, uint accessMask, ILogger logger, string what)
-    {
-        var info = 0;
-        GetUserObjectSecurity(handle, ref info, IntPtr.Zero, 0, out var needed);
-        var sd = Marshal.AllocHGlobal((int)needed);
-        try
-        {
-            if (!GetUserObjectSecurity(handle, ref info, sd, needed, out needed))
-            {
-                logger.LogWarning("Could not read the security descriptor for {What} ({Error}).", what, Marshal.GetLastWin32Error());
-                return;
-            }
-            if (!GetSecurityDescriptorDacl(sd, out _, out var oldAcl, out _))
-            {
-                logger.LogWarning("Could not read the DACL for {What} ({Error}).", what, Marshal.GetLastWin32Error());
-                return;
-            }
-
-            var aceCount = 0u;
-            var oldBytesInUse = 0u;
-            if (oldAcl != IntPtr.Zero)
-            {
-                var aclInfo = new AclSizeInformation();
-                GetAclInformation(oldAcl, ref aclInfo, (uint)Marshal.SizeOf<AclSizeInformation>(), 2 /* AclSizeInformation */);
-                aceCount = aclInfo.AceCount;
-                oldBytesInUse = aclInfo.AclBytesInUse;
-            }
-
-            // ACCESS_ALLOWED_ACE is a 4-byte ACE_HEADER + 4-byte Mask + the
-            // SID itself (which already starts with its own 4-byte header);
-            // -4 because ACCESS_ALLOWED_ACE's declared SidStart overlaps the
-            // SID's own first DWORD.
-            var sidLength = GetLengthSid(sid);
-            var newAceSize = 8 + sidLength;
-            var newAclSize = oldBytesInUse + newAceSize + 8; // headroom for alignment
-            var newAcl = Marshal.AllocHGlobal((int)newAclSize);
-            var newSd = Marshal.AllocHGlobal((int)SecurityDescriptorMinLength);
-            try
-            {
-                if (!InitializeAcl(newAcl, newAclSize, AclRevision))
-                {
-                    logger.LogWarning("Could not initialize a new ACL for {What} ({Error}).", what, Marshal.GetLastWin32Error());
-                    return;
-                }
-                for (var i = 0u; i < aceCount; i++)
-                {
-                    if (!GetAce(oldAcl, i, out var ace))
-                        continue;
-                    var aceSize = (uint)Marshal.ReadInt16(ace, 2); // ACE_HEADER.AceSize
-                    AddAce(newAcl, AclRevision, 0xFFFFFFFF, ace, aceSize);
-                }
-                if (!AddAccessAllowedAce(newAcl, AclRevision, accessMask, sid))
-                {
-                    logger.LogWarning("Could not add the Everyone ACE for {What} ({Error}).", what, Marshal.GetLastWin32Error());
-                    return;
-                }
-                if (!InitializeSecurityDescriptor(newSd, 1 /* SECURITY_DESCRIPTOR_REVISION */))
-                {
-                    logger.LogWarning("Could not initialize a security descriptor for {What} ({Error}).", what, Marshal.GetLastWin32Error());
-                    return;
-                }
-                if (!SetSecurityDescriptorDacl(newSd, true, newAcl, false))
-                {
-                    logger.LogWarning("Could not attach the new DACL for {What} ({Error}).", what, Marshal.GetLastWin32Error());
-                    return;
-                }
-                var setInfo = DaclSecurityInformation;
-                if (!SetUserObjectSecurity(handle, ref setInfo, newSd))
-                    logger.LogWarning("Could not apply the new DACL to {What} ({Error}).", what, Marshal.GetLastWin32Error());
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(newAcl);
-                Marshal.FreeHGlobal(newSd);
-            }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(sd);
-        }
-    }
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern uint GetLengthSid(IntPtr sid);
-
-    private const int SecurityDescriptorMinLength = 20; // SECURITY_DESCRIPTOR_MIN_LENGTH
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CreatePipe(out SafeFileHandle readHandle, out SafeFileHandle writeHandle,
@@ -1433,12 +1216,8 @@ static class NativeSpawn
             var startupInfo = new StartupInfo
             {
                 Cb = Marshal.SizeOf<StartupInfo>(),
-                // Not "" (the caller's own current window station/desktop):
-                // a session-0 caller's own desktop is not a usable target for
-                // a console-subsystem child. "winsta0\\default" is the
-                // station/desktop GrantSessionAccess() (called once at
-                // startup) has already granted Everyone access to.
-                Desktop = "winsta0\\default",
+                // Let Windows select the desktop for this logon without changing shared permissions.
+                Desktop = "",
                 Flags = StartfUseStdHandles,
                 StdInput = stdinRead.DangerousGetHandle(),
                 StdOutput = stdoutWrite.DangerousGetHandle(),

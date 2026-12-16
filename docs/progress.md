@@ -82,3 +82,18 @@ Next: once a disposable test account exists, run `gateway_contract_check.py` aga
 ## 2026-12-16 — Windows test deployment
 
 The user confirmed that browser tests use the existing `CockpitLauncher.exe` on the test account's OneDrive Desktop. The [Launcher test](windows-development.md#launcher-test) includes the deployment path and a script comparison. The deployed revision remains unverified.
+
+## 2026-12-16 — Windows native verification and deployment
+
+Local follow-up replaces the Linux Logs entry point with a filtered, read-only System event table and adds a Windows query test. V8 parsed the proposed JavaScript. Native tests, deployment and browser verification of this change are pending due to 0xc0000142.
+
+The user also confirmed Services populated and reported a journalctl error in Logs. Check the Logs route and replace Linux journal access with a read-only Windows Event Log query under the signed-in identity.
+
+Follow-up after reboot: the user confirmed the page opened and displayed statistics. Independent browser verification of refreshes, counter accuracy and Services remains pending because Codex process startup still failed with 0xc0000142.
+
+Windows 11 Pro build 26300, revision `31e7384b6`, SDK 10.0.405. Locked build passed with zero warnings and errors. All 11 tests passed via `py -3 -m unittest discover -s tests/windows -v`, including native inventory, metrics and service enumeration. The existing deployment backup (474 files) and deployed publish output (479 files) matched SHA-256 checks. Single-file win-x64 publish required a separate source copy with RestoreLockedMode=false after NU1004. The repository lock stayed unchanged. Launcher reported automatic startup, but HTTPS on localhost:9090 refused connections and new shell and browser processes failed with 0xc0000142. No authenticated UI checks or service actions completed.
+
+## 2026-12-16 — Event Log, PowerShell and desktop permissions
+
+- Based on 31e7384b6. Windows 11 Pro 26300, SDK 10.0.405. Removed the startup Everyone grants and ACL replacement on WinSta0 and Default. Use an empty STARTUPINFO desktop string. Other apps also reported 0xc0000142. Causality is unconfirmed. Retest authenticated spawn and separately verify service hosting.
+- Locked build passed without warnings. Both Windows scripts passed node --check. All 13 tests passed including direct System events and PowerShell state, UTF-8 and error recovery. No service actions. Verified 481 backup files before deployment.
