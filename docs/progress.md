@@ -166,3 +166,7 @@ Authenticated Chrome confirmed two Overview samples with changing CPU, memory, d
 
 Three missing CIM performance classes took 5.4, 4.7 and 7.5 seconds to fail in one Windows 10 diagnostic run. Direct counters now share a one-second window. Native metrics on that VM took 2242 and 2238 ms, down from 11789 and 12422 ms. The dashboard targets five seconds between starts, with a minimum one-second pause. All 17 Python tests and the Node locale checks passed. Windows 11 MSI repair returned 0 and both LAN and localhost returned the login form. Kaspersky reported zero detections in a file scan of the original installer and extracted EXE. No runtime terminal retest implied.
 Windows 11 native checks using the updated source returned one drive and seven adapters. Two metrics calls including PowerShell startup took 3.91 and 3.53 seconds and included disk and packet traffic. These checks are independent of browser deployment.
+
+## Windows menu and version checks after f66c78c8b
+
+Authenticated Chrome on Windows 11 retained an old menu in an existing tab despite matching web assets. A fresh tab showed Overview, Storage (150 GiB physical disk) and Networking (seven adapters). Windows 10 also showed five-second updates and 298 services. The Windows localization script now refreshes the local menu before Shell restores its overlay. Node fixtures covered a stale menu, remote host preservation and blocked storage. All 17 Python tests passed. Overview reads the installed MSI gateway version and panel file fingerprint with inventory, outside the metrics loop.

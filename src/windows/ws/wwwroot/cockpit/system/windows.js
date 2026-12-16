@@ -192,6 +192,16 @@
             Model = $pc.Model
             BIOS = $bios.SMBIOSBIOSVersion
         }
+        # Read the MSI service version once per inventory, outside metric polling.
+        try {
+            $svc = Get-CimInstance Win32_Service -Filter "Name='Cockpit'" -ErrorAction Stop
+            $exe = $svc.PathName.Trim('"')
+            if ($svc.State -eq 'Running' -and $exe -match '^[A-Z]:[\\\\].*[\\\\]Cockpit[.]Windows[.]Ws[.]exe$') {
+                $result.GatewayVersion = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion.Split('+')[0]
+                $panel = Join-Path (Split-Path -LiteralPath $exe) 'wwwroot/cockpit/system/windows.js'
+                $result.PanelHash = (Get-FileHash -LiteralPath $panel).Hash.Substring(0,8).ToLowerInvariant()
+            }
+        } catch { } # Portable deployments may have no installed service.
     `;
 
     const eventList = `
@@ -287,7 +297,10 @@
 
     async function loadInventory() {
         try {
-            const info = await query(inventory);
+            const { GatewayVersion, PanelHash, ...info } = await query(inventory);
+            get('cockpit-version').textContent = GatewayVersion
+                ? 'Cockpit v' + GatewayVersion + (PanelHash ? ' · ' + t('Web UI') + ' #' + PanelHash : '')
+                : '';
             get('facts').replaceChildren(...Object.entries(info).flatMap(([key, value]) =>
                 [node('dt', t(key)), node('dd', value || '—')]));
         } catch (error) {
@@ -431,7 +444,8 @@
     const title = overview ? 'Overview' : logs ? 'Logs' : storage ? 'Storage' : networking ? 'Networking' : 'Services';
     root.className = 'windows';
     root.innerHTML = `
-        <header><h1>${t(title)}</h1>
+        <header><div style="margin-right:auto"><h1>${t(title)}</h1>
+        ${overview ? '<small id="cockpit-version"></small>' : ''}</div>
         <span role="status" id="updated">${t('Loading…')}</span><button id="refresh">${t('Refresh')}</button></header>
     ` + (overview ? `
         <div class="metrics">${cards.map((name, i) => `

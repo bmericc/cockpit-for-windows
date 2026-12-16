@@ -1,5 +1,22 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 (() => {
+    // Shell restores its per-tab machine overlay before fetching packages.
+    // Refresh only the local system menu on upgrades, including existing tabs.
+    const api = window.cockpit;
+    const menu = api?.manifests?.system?.menu;
+    if (window === window.top && menu && api.sessionStorage) {
+        try {
+            const key = api.sessionStorage.prefixedKey('v2-machines.json');
+            const machines = JSON.parse(window.sessionStorage.getItem(key));
+            const system = machines?.overlay?.localhost?.manifests?.system;
+            if (system && JSON.stringify(system.menu) !== JSON.stringify(menu)) {
+                system.menu = menu;
+                window.sessionStorage.setItem(key, JSON.stringify(machines));
+            }
+        } catch {
+            // Let Shell handle unavailable or incompatible storage.
+        }
+    }
     let turkish = false;
     try {
         turkish = /(?:^|;\s*)CockpitLang=tr(?:[-_]tr)?(?:;|$)/i.test(document.cookie);
@@ -8,6 +25,7 @@
         turkish = window.cockpit?.language === 'tr';
     }
     const messages = {
+        'Web UI': 'Web arayüzü',
         'User name': 'Kullanıcı adı', Password: 'Parola', 'Log in': 'Oturum aç',
         'Could not reach the gateway': 'Ağ geçidine ulaşılamadı',
         'Too many attempts. Wait and try again.': 'Çok fazla deneme yapıldı. Bekleyip tekrar deneyin.',

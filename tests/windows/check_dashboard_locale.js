@@ -32,4 +32,24 @@ for (const [id, en, tr] of [['overview', 'Overview', 'Genel bakış'],
         assert.ok(elements[id].innerHTML.includes('<h1>' + (mode === 'turkish' ? tr : en) + '</h1>'), id + mode);
     }
 }
-console.log('Dashboard locale checks passed');
+const machines = { overlay: {
+    localhost: { manifests: { system: { menu: { index: {} }, tools: { terminal: {} } } } },
+    remote: { label: 'Other host' },
+} };
+const menu = { index: {}, storage: {}, networking: {} };
+let saved = JSON.stringify(machines);
+const frame = {
+    cockpit: { manifests: { system: { menu } }, sessionStorage: { prefixedKey: key => 'test:' + key } },
+    sessionStorage: {
+        getItem: key => key === 'test:v2-machines.json' ? saved : null,
+        setItem(key, value) { assert.equal(key, 'test:v2-machines.json'); saved = value; },
+    },
+};
+frame.top = frame;
+const runShell = () => vm.runInNewContext(locale, { window: frame, document: { cookie: '' } });
+runShell();
+machines.overlay.localhost.manifests.system.menu = menu;
+assert.deepEqual(JSON.parse(saved), machines);
+frame.sessionStorage.getItem = () => { throw new Error('blocked'); };
+runShell();
+console.log('Dashboard locale and menu checks passed');
