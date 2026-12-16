@@ -1,6 +1,16 @@
 # Windows port implementation plan: gateway to UI
 
-Status: proposed implementation order, 2026-12-15. Baseline: Cockpit tag `374` (`b7de6156607a02d729eb5ed51b0ae618b1afab5c`). This plan starts from the existing P0 bridge and `src/windows/ws` experiment. Do not start the next feature stage until the preceding acceptance checks pass.
+## Current priorities · 2026-12-16
+
+1. Complete [Windows dashboard verification](handoff.md) for commit `7a96fbd63`. The current gateway serves the Shell and uses authenticated PowerShell streams for Overview, metrics and Services. The old probe and Negotiate flow are retired.
+2. Cover permission failures and cancellation, then validate service controls with a disposable test service. Review password retention, WebSocket expiry, bounded queues, listener scope and TLS before deployment.
+3. Proposed follow-up modules include processes, Event Log, interactive PowerShell, storage, networking, accounts, Windows Update, IIS and Hyper-V. Confirm priorities after native validation.
+
+## Historical implementation plan
+
+The following sections preserve the original acceptance goals. For current behavior see [gateway coverage](ws-compatibility.md).
+
+Original proposal dated 2026-12-15. Baseline: Cockpit tag `374` (`b7de6156607a02d729eb5ed51b0ae618b1afab5c`). This plan starts from the existing P0 bridge and `src/windows/ws` experiment. Do not start the next feature stage until the preceding acceptance checks pass.
 
 **2026-12-15 update:** ADR 0003 superseded step 2's Negotiate assumption. The
 gateway now does HTTP Basic + cookie + `stream`/`spawn`, matching the user's
@@ -66,9 +76,3 @@ The C `cockpit-ws` implementation remains the behavior reference. The experiment
 ## Release boundary after the UI slice
 
 Windows Service hosting, self-contained .NET packaging, installer, signed artifacts, remote TLS access and privileged operations require separate security and upgrade/rollback review. The current local HTTP probe must never be treated as a deployable service.
-
-## Current evidence and immediate next work
-
-- P0 stdio bridge: 7 tests passed on Windows 11. Upstream shell bundle builds on Linux.
-- Windows gateway: .NET 10 build passed with zero warnings/errors; loopback binding, unauthenticated 401, and authenticated Edge `/health` 200 were observed.
-- Immediate next check: authenticated `/probe` WebSocket response on Windows 11. If it fails, fix the gateway/bridge boundary before implementing HTTP package routes or UI pages.

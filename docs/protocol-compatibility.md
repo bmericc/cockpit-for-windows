@@ -1,4 +1,6 @@
-# Cockpit protocol compatibility (P0)
+# Standalone Python bridge protocol compatibility (P0)
+
+This table applies only to `src/windows/bridge.py`. The Windows dashboard uses the separate [WebSocket gateway](ws-compatibility.md).
 
 Baseline: upstream Cockpit tag `374`, commit `b7de6156607a02d729eb5ed51b0ae618b1afab5c`. This is a deliberately narrow bridge proof of concept, not a compatible Cockpit backend.
 

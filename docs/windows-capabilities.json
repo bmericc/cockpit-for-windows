@@ -1,7 +1,9 @@
 {
   "schema": 1,
   "milestone": "P0",
-  "channels": ["windows-host-info1"],
+  "channels": [
+    "windows-host-info1"
+  ],
   "features": {
     "host-identity": true,
     "os-version": true,
@@ -11,5 +13,20 @@
     "services": false,
     "terminal": false,
     "updates": false
+  },
+  "gateway": {
+    "revision": "7a96fbd63",
+    "channels": [
+      "stream",
+      "session-control",
+      "dbus-json3 (internal subset)"
+    ],
+    "windowsValidationPending": [
+      "overview",
+      "live-metrics",
+      "service-list",
+      "service-start",
+      "service-stop"
+    ]
   }
 }
