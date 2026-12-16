@@ -98,3 +98,7 @@ Windows 11 Pro build 26300, revision `31e7384b6`, SDK 10.0.405. Locked build pas
 - Based on 31e7384b6. Windows 11 Pro 26300, SDK 10.0.405. Removed the startup Everyone grants and ACL replacement on WinSta0 and Default. Use an empty STARTUPINFO desktop string. Other apps also reported 0xc0000142. Causality is unconfirmed. Retest authenticated spawn and separately verify service hosting.
 - Locked build passed without warnings. Both Windows scripts passed node --check. All 13 tests passed including direct System events and PowerShell state, UTF-8 and error recovery. No service actions. Verified 481 backup files before deployment.
 Release ee67d33ee deployed and verified against 482 published files. Windows reported the Launcher start request cancelled. HTTPS and authenticated verification pending.
+
+## 2026-12-16 — HTTPS redirect
+
+Based on 6199b3084. The original listener accepted IPv4 and IPv6 but returned an empty HTTP response. Trusting the existing development certificate for this user resolved the localhost certificate error (verified HTTPS 200). Locked build and 13 unit tests passed. An isolated loopback build on 19090 passed the IPv4/IPv6 redirect script, including path/query preservation, untrusted Host, methods, Authorization and Upgrade. Release published for win-x64. Certificate lifecycle remains a proposal.

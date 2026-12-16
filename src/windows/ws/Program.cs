@@ -10,6 +10,7 @@
 // Service (see installer/) -- UseWindowsService() below is a no-op outside
 // the Service Control Manager, so none of that changes this file.
 
+using System.Buffers;
 using System.ComponentModel;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -22,6 +23,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
+using Microsoft.AspNetCore.Connections;
 using Microsoft.Win32.SafeHandles;
 
 const int MaxFrame = 1024 * 1024;
@@ -72,11 +74,62 @@ builder.WebHost.ConfigureKestrel(options =>
     options.ListenAnyIP(Port, listen =>
     {
         listen.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
+        // Kestrel builds connection middleware in reverse order. Reuse its HTTP/1
+        // parser for cleartext requests, guarded by the first app middleware.
+        ConnectionDelegate? http = null;
+        listen.Use(tls => async connection =>
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(connection.ConnectionClosed);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            var input = connection.Transport.Input;
+            try
+            {
+                var read = await input.ReadAtLeastAsync(1, timeout.Token);
+                var bytes = read.Buffer;
+                var plain = !bytes.IsEmpty && bytes.FirstSpan[0] is >= 65 and <= 90;
+                input.AdvanceTo(bytes.Start);
+                if (read.IsCanceled || bytes.IsEmpty) return;
+                await (plain ? http! : tls)(connection);
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested) { }
+        });
         listen.UseHttps();
+        listen.Use(next => http = next);
     });
 });
 
 var app = builder.Build();
+
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    if (request.IsHttps)
+    {
+        await next();
+        return;
+    }
+
+    // Never authenticate, accept uploads or upgrade sockets on a cleartext connection.
+    context.Response.Headers.CacheControl = "no-store";
+    context.Response.Headers.Connection = "close";
+    if ((!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method)) ||
+        request.Headers.ContainsKey("Authorization") || request.Headers.ContainsKey("Upgrade"))
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        await context.Response.WriteAsync("HTTPS required");
+        return;
+    }
+
+    var address = context.Connection.LocalIpAddress!;
+    if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+    var host = IPAddress.IsLoopback(address) ? "localhost" : address.ToString();
+    var authority = new HostString(host, context.Connection.LocalPort);
+    context.Response.StatusCode = StatusCodes.Status308PermanentRedirect;
+    context.Response.Headers.Location = Microsoft.AspNetCore.Http.Extensions.UriHelper.BuildAbsolute(
+        "https", authority, request.PathBase, request.Path, request.QueryString);
+    if (!HttpMethods.IsHead(request.Method))
+        await context.Response.WriteAsync("HTTPS required");
+});
 
 // Static shell/login pages, not an upstream Cockpit shell port: see
 // docs/adr/0003-cockpit-ws-contract.md. wwwroot content is served

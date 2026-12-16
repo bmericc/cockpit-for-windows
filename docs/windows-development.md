@@ -40,3 +40,15 @@ Open `https://localhost:9090/` and follow the [browser checklist](handoff.md). T
 - On macOS or Linux run `python3 -m unittest discover -s tests/windows -v` and `node --check src/windows/ws/wwwroot/cockpit/system/windows.js`. Native tests skip outside Windows. A cross-build cannot validate Windows logon or process execution.
 
 See [gateway coverage](ws-compatibility.md) and [ADR 0003](adr/0003-cockpit-ws-contract.md) for protocol details.
+
+## Local HTTPS checks
+
+Use HTTPS directly for sign-in and API clients. With the Launcher running, run:
+
+```powershell
+dotnet dev-certs https --check --trust
+py -3 tests/windows/check_https_redirect.py
+curl.exe -sS -L -o NUL -w "%{http_code} %{url_effective}" http://localhost:9090/
+```
+
+For development only, the account running the gateway can use `dotnet dev-certs https --trust` with user consent. This trust does not extend to another computer. Never distribute a private key with the project.

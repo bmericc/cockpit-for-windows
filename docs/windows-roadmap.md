@@ -76,3 +76,7 @@ The C `cockpit-ws` implementation remains the behavior reference. The experiment
 ## Release boundary after the UI slice
 
 Windows Service hosting, self-contained .NET packaging, installer, signed artifacts, remote TLS access and privileged operations require separate security and upgrade/rollback review. The current local HTTP probe must never be treated as a deployable service.
+
+## Certificate lifecycle proposal
+
+For local installs generate a unique non-exportable server key on the target machine, with localhost and both loopback IP SANs. Ask before adding user trust. Check expiry at startup and renew before expiration with explicit trust for replacements. Track exactly which certificates the installer manages for removal. For LAN access support an administrator-selected certificate matching a configured DNS name and redirect authority, with renewal through the organization's CA or ACME. Keep private keys outside the repository and release packages.
