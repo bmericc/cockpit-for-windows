@@ -2,6 +2,10 @@
 
 **Next task** — Verify the new Overview and Services pages on Windows. The user confirmed login and the dashboard shell before the new pages landed. Native page data and service actions remain unverified.
 
+## Windows test machine
+
+Use the working deployment in `%USERPROFILE%\OneDrive\Desktop\CockpitLauncher` under the test account. Launch `CockpitLauncher.exe` there and use **Gateway'i Başlat** if the gateway is stopped. Follow the [deployment checks](windows-development.md#launcher-test) before browser testing. Pulling and building the repository alone does not update this folder.
+
 ## Pick up the work
 
 The feature commit is `7a96fbd63` on `main`. From the repository root in PowerShell, check for local work first. On a clean checkout of main, run `git pull --ff-only origin main`. Preserve any local edits if the checkout has diverged.
@@ -25,5 +29,5 @@ The current suite has 11 tests. Four require Windows. The dashboard tests run re
 ## Evidence and boundaries
 
 - On macOS, .NET SDK 10.0.100 built the gateway with zero warnings or errors. Seven tests passed and four skipped. Headless Chrome with fixtures checked rendering, filtering and cancellation.
-- The active path is `system/windows.js` → `cockpit.spawn` → authenticated `stream` → Windows PowerShell. The Python bridge runs separately. The optional local Launcher was outside the feature commit and is unnecessary for these checks.
+- The active path is `system/windows.js` → `cockpit.spawn` → authenticated `stream` → Windows PowerShell. The Python bridge runs separately. The test machine already has the Launcher executable. Its source was outside the feature commit.
 - The gateway listens on all interfaces. Use an isolated test environment. See [gateway coverage](ws-compatibility.md) for session and transport limitations.

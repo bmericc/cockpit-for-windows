@@ -78,3 +78,7 @@ Next: once a disposable test account exists, run `gateway_contract_check.py` aga
 - Overview reads inventory and performance counters via PowerShell. The next sample is scheduled five seconds after completion while visible. Charts retain 60 samples. Services supports manual refresh, filtering and confirmed start/stop requests under the signed-in identity.
 - macOS validation with .NET 10.0.100 passed with zero warnings and errors. Python discovery passed seven tests and skipped four Windows-only tests. JavaScript syntax and Chrome fixture checks passed, including Turkish text, filtering and cancellation.
 - Pending Windows checks include real counters, service enumeration and browser transport. No service state changes were tested. Follow the [handoff](handoff.md).
+
+## 2026-12-16 — Windows test deployment
+
+The user confirmed that browser tests use the existing `CockpitLauncher.exe` on the test account's OneDrive Desktop. The [Launcher test](windows-development.md#launcher-test) includes the deployment path and a script comparison. The deployed revision remains unverified.

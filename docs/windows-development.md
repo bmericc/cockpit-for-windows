@@ -12,10 +12,22 @@ python -m unittest discover -s tests/windows -v
 Get-NetTCPConnection -LocalPort 9090 -State Listen -ErrorAction SilentlyContinue
 ```
 
-If port 9090 is occupied, identify the running build before testing. Avoid starting a second instance. With a free port and a configured certificate, run the following command.
+## Launcher test
+
+The Windows test account has a working deployment on its OneDrive Desktop. The Launcher starts `Cockpit.Windows.Ws.exe` from its own directory. If port 9090 is occupied, identify the running instance first. Avoid starting another gateway with `dotnet run`.
+
+From the repository root, compare the dashboard script with the deployed copy. A missing file or different hash means the deployment needs review before testing this revision.
 
 ```powershell
-dotnet run --no-build --project src/windows/ws
+$deployment = Join-Path $env:USERPROFILE 'OneDrive\Desktop\CockpitLauncher'
+$script = 'wwwroot\cockpit\system\windows.js'
+Get-FileHash -Path (Join-Path 'src\windows\ws' $script), (Join-Path $deployment $script)
+```
+
+Preserve the working deployment before updating any files. Check the gateway binary and other page assets as well. Open the existing Launcher and click **Gateway'i Başlat** if the gateway is stopped.
+
+```powershell
+Start-Process -FilePath (Join-Path $deployment 'CockpitLauncher.exe') -WorkingDirectory $deployment
 ```
 
 Open `https://localhost:9090/` and follow the [browser checklist](handoff.md). The web project copies wwwroot into build output. Rebuild after changing assets. Service hosting support is present, and interactive launch requires no service installation.
