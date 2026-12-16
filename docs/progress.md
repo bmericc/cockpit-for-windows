@@ -170,3 +170,8 @@ Windows 11 native checks using the updated source returned one drive and seven a
 ## Windows menu and version checks after f66c78c8b
 
 Authenticated Chrome on Windows 11 retained an old menu in an existing tab despite matching web assets. A fresh tab showed Overview, Storage (150 GiB physical disk) and Networking (seven adapters). Windows 10 also showed five-second updates and 298 services. The Windows localization script now refreshes the local menu before Shell restores its overlay. Node fixtures covered a stale menu, remote host preservation and blocked storage. All 17 Python tests passed. Overview reads the installed MSI gateway version and panel file fingerprint with inventory, outside the metrics loop.
+
+## v0.1.2 release
+
+[v0.1.2](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.2) published at 05cc9c8a9. [Installer run](https://github.com/bmericc/cockpit-for-windows/actions/runs/49818478114) passed. The downloaded x64 MSI matched the SHA-256 file and reported ProductVersion 0.1.2.
+Before tagging, authenticated Chrome showed v0.1.1 and web fingerprint c6308e89 on both test hosts. Reloading the stale Windows 11 tab restored Storage and Networking. Neither host was upgraded during publication.
