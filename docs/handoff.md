@@ -33,4 +33,4 @@ Run all 13 tests (six Windows-only). Compare Logs with Get-WinEvent -LogName Sys
 - On macOS, .NET SDK 10.0.100 built the gateway with zero warnings or errors. Seven tests passed and four skipped. Headless Chrome with fixtures checked rendering, filtering and cancellation.
 - The active path is `system/windows.js` → `cockpit.spawn` → authenticated `stream` → Windows PowerShell. The Python bridge runs separately. The test machine already has the Launcher executable. Its source was outside the feature commit.
 - The gateway listens on all interfaces. Use an isolated test environment. See [gateway coverage](ws-compatibility.md) for session and transport limitations.
-The existing Launcher ran ee67d33ee and verified HTTPS returned 200 after current-user certificate trust. Verify the redirect release with py -3 tests/windows/check_https_redirect.py after restarting through Launcher.
+Launcher deployment ff6892b1a verified on 9090. Chrome followed HTTP to the trusted localhost HTTPS login page. Authenticated checks remain pending.

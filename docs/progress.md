@@ -102,3 +102,4 @@ Release ee67d33ee deployed and verified against 482 published files. Windows rep
 ## 2026-12-16 — HTTPS redirect
 
 Based on 6199b3084. The original listener accepted IPv4 and IPv6 but returned an empty HTTP response. Trusting the existing development certificate for this user resolved the localhost certificate error (verified HTTPS 200). Locked build and 13 unit tests passed. An isolated loopback build on 19090 passed the IPv4/IPv6 redirect script, including path/query preservation, untrusted Host, methods, Authorization and Upgrade. Release published for win-x64. Certificate lifecycle remains a proposal.
+Deployed ff6892b1a through Launcher after checking the backup. All 482 published files matched SHA-256. IPv4 and IPv6 redirect checks passed on 9090. Curl followed one redirect to HTTPS 200 with verification enabled. Chrome displayed the localhost HTTPS login form. No authenticated actions performed.
