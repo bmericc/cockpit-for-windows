@@ -113,3 +113,7 @@ Deployed ff6892b1a through Launcher after checking the backup. All 482 published
 ## 2026-12-16 — Login logo
 
 Based on e305fad13. Replaced the login heading with a local Windows SVG. Release build passed without warnings and all 14 tests passed. Backed up and updated login assets only. Chrome exposed the Windows image and login form on localhost, and the SVG returned HTTP 200. The running gateway binary is unchanged.
+
+## 2026-12-16 — Windows edition on login
+
+Based on b25142ce4. Release build and 14 tests passed. An isolated Gateway on localhost:19091 rendered Windows 11 Pro for both login paths, matching CIM. Copied its HTML and CSS to the backed-up Launcher web root. Chrome on 9090 showed the logo beside Windows 11 Pro. No credentials submitted.

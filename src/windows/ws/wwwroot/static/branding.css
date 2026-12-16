@@ -1,2 +1,16 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-/* The login page uses an inline-sized image and the upstream login layout. */
+.login-pf #brand.text-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font: 600 clamp(1.25rem, 5vw, 1.75rem)/1.2 "Segoe UI", sans-serif;
+  text-align: start;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  padding-block-end: 1.5rem;
+}
+
+.login-pf #brand.text-brand img {
+  margin: 0;
+  flex: none;
+}

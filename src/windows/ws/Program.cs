@@ -190,8 +190,12 @@ app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSecond
 // "/" into a redirect-to-"/" loop. An explicit route for the exact path
 // always outranks a fallback pattern, so this sidesteps that regardless of
 // the underlying cause.
-app.MapGet("/", async context => await context.Response.SendFileAsync(
-    Path.Combine(app.Environment.WebRootPath!, "index.html")));
+var windowsName = WebUtility.HtmlEncode(WindowsBrand.DisplayName());
+var loginHtml = File.ReadAllText(Path.Combine(app.Environment.WebRootPath!, "index.html"))
+    .Replace("<title>Windows</title>", $"<title>{windowsName}</title>")
+    .Replace("<span id=\"windows-name\">Windows</span>", $"<span id=\"windows-name\">{windowsName}</span>");
+app.MapGet("/", () => Results.Content(loginHtml, "text/html", Encoding.UTF8));
+app.MapGet("/index.html", () => Results.Content(loginHtml, "text/html", Encoding.UTF8));
 
 app.MapGet("/cockpit/login", (HttpContext context) => HandleLogin(context, sessions, logins));
 
