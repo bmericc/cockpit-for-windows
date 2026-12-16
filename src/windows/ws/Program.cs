@@ -6,8 +6,9 @@
 // ready/data/done/close like cockpit-ws). This is a gateway-side spawn, not a port
 // of cockpit-bridge: see docs/adr/0003-cockpit-ws-contract.md for the divergences.
 //
-// Loopback only in this slice. Binding to a network interface is a deliberate,
-// separate, explicitly-approved step (firewall + TLS review), not done here.
+// Can run interactively, from a scheduled task, or installed as a Windows
+// Service (see installer/) -- UseWindowsService() below is a no-op outside
+// the Service Control Manager, so none of that changes this file.
 
 using System.ComponentModel;
 using System.Collections.Concurrent;
@@ -33,12 +34,33 @@ if (!OperatingSystem.IsWindows())
 var sessions = new SessionStore(SessionTtl);
 var logins = new LoginThrottle();
 
-var builder = WebApplication.CreateBuilder(args);
+// ContentRootPath (and from it, the default WebRootPath = <root>/wwwroot)
+// otherwise defaults to the caller's current working directory, which for a
+// scheduled task or a real Windows Service launch is commonly
+// C:\Windows\System32, not this exe's own folder -- there is no wwwroot
+// there, so app.Environment.WebRootPath comes back null and every
+// Path.Combine(WebRootPath, ...) call below throws ArgumentNullException at
+// startup. AppContext.BaseDirectory is always this exe's own directory
+// regardless of who launched it or what their working directory was.
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = AppContext.BaseDirectory,
+});
+// A no-op unless the Service Control Manager actually launched this process;
+// wires up the SCM's stop/shutdown signal and routes logs to the Windows
+// Event Log instead of a console nobody will read under a service.
+builder.Host.UseWindowsService();
 builder.WebHost.ConfigureKestrel(options =>
 {
-    // Loopback only: this slice is local development, not a remote listener.
-    // ListenLocalhost covers both 127.0.0.1 and ::1 (relevant when reached
-    // through an SSH tunnel, which Windows sshd may forward over ::1).
+    // ListenAnyIP, not ListenLocalhost: the user explicitly asked to reach
+    // this gateway from another machine on the LAN for a one-off manual
+    // browser check, which needs a real network interface, not just loopback
+    // (127.0.0.1/::1). This is still a self-signed dev certificate with no
+    // production hardening behind it (no real TLS trust, no rate-limit
+    // review beyond login, no firewall-scope decision) — narrowing this back
+    // to loopback, or deciding how it should actually be exposed, is still
+    // open before anything beyond this manual check.
     // UseHttps() with no certificate loads ASP.NET Core's own HTTPS
     // development certificate (`dotnet dev-certs https`), which Kestrel's
     // TLS stack is tested against; a hand-rolled self-signed certificate
@@ -47,7 +69,7 @@ builder.WebHost.ConfigureKestrel(options =>
     // crash reproduced on the test machine regardless of which certificate
     // was used, which disabling HTTP/2 is the standard first thing to rule
     // out for.
-    options.ListenLocalhost(Port, listen =>
+    options.ListenAnyIP(Port, listen =>
     {
         listen.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
         listen.UseHttps();
@@ -55,29 +77,93 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 var app = builder.Build();
-// Minimal browser UI (login + a terminal page over the stream channel), not
-// an upstream Cockpit shell port: see docs/adr/0003-cockpit-ws-contract.md.
-// wwwroot content is served unauthenticated (this is loopback-only, and
-// terminal.html cannot do anything without a valid "cockpit" cookie, since
-// /cockpit/socket itself still requires one).
+
+// Needed so a session-0 Windows Service can still spawn a process onto the
+// interactive user's WinSta0/Default desktop (see NativeSpawn below). The
+// 0xC0000142 crash this was once blamed for (see git history) turned out to
+// be Kaspersky flagging the scheduled-task launch mechanism itself, not this
+// code -- confirmed by a trivial `whoami` scheduled task crashing the exact
+// same way with Kaspersky active and working with it disabled.
+NativeSpawn.GrantSessionAccess(app.Logger);
+
+// Static shell/login pages, not an upstream Cockpit shell port: see
+// docs/adr/0003-cockpit-ws-contract.md. wwwroot content is served
+// unauthenticated except the shell itself: unlike /cockpit/socket, a plain
+// static-file GET has no cookie check of its own, so a direct or
+// history-replayed request for /cockpit/shell/* with no valid session
+// rendered the real shell UI, which then fails open-ing its own
+// session-control channel and shows its "Connection failed" EarlyFailure
+// page instead of ever reaching the login form.
+app.Use(async (context, next) =>
+{
+    // The real client requests package pages as "/@<host>/<package>/..."
+    // (pkg/shell/util.jsx's compute_frame_url), not "/cockpit/<package>/...";
+    // real cockpit-ws's multi-host routing maps the host segment to a
+    // specific machine's bridge. This gateway only ever has one host
+    // ("localhost"), so the rewrite is just dropping that segment.
+    var path = context.Request.Path.Value ?? "";
+    if (path.StartsWith("/@", StringComparison.Ordinal))
+    {
+        var afterHost = path.IndexOf('/', 2);
+        if (afterHost > 0)
+            context.Request.Path = "/cockpit" + path[afterHost..];
+    }
+
+    if (context.Request.Path.StartsWithSegments("/cockpit/shell") &&
+        SessionFromCookie(context, sessions) is null)
+    {
+        context.Response.Redirect("/");
+        return;
+    }
+    await next();
+});
+// Explicit, and placed right here: with no explicit UseRouting() call at
+// all, ASP.NET Core's minimal-hosting model auto-inserts routing at the very
+// START of the pipeline -- before the path-rewrite above ever runs -- so
+// every endpoint (MapGet routes, MapFallback) was being matched against the
+// original "/@host/..." path, never the rewritten one. A dotted path like
+// "po.js" or "manifests.json" then matched nothing at all: not the real
+// route (wrong path) and not MapFallback either (its implicit route pattern
+// excludes anything that looks like a file), producing a bare 404 no matter
+// what the path was rewritten to. Only non-dotted fallback paths "worked" by
+// accident, via MapFallback's lenient default pattern. Calling UseRouting()
+// explicitly here, after the rewrite, makes routing match the final path
+// instead.
+app.UseRouting();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+
+// Explicit, not left to UseDefaultFiles: with MapFallback also registered
+// (below), that implicit "/" -> "/index.html" rewrite stopped taking
+// priority over the fallback route in testing, turning every request for
+// "/" into a redirect-to-"/" loop. An explicit route for the exact path
+// always outranks a fallback pattern, so this sidesteps that regardless of
+// the underlying cause.
+app.MapGet("/", async context => await context.Response.SendFileAsync(
+    Path.Combine(app.Environment.WebRootPath!, "index.html")));
 
 app.MapGet("/cockpit/login", (HttpContext context) => HandleLogin(context, sessions, logins));
 
 // Real cockpit-ws builds these from every installed package's manifest.json
 // at request time (src/cockpit/packages.py's load_manifests_js/_json). This
-// gateway ships exactly one package (the "shell" UI, copied prebuilt into
-// wwwroot/cockpit/shell per docs/adr/0003-cockpit-ws-contract.md); any page
-// shell.js would normally reach through another package's manifest (system
-// info, services, users, ...) has nothing to show, which is deliberate: this
-// slice has no backend for those, not a bug to fix here.
-var shellManifest = JsonDocument.Parse(File.ReadAllText(
-    Path.Combine(app.Environment.WebRootPath, "cockpit", "shell", "manifest.json"))).RootElement;
-var manifestsJson = JsonSerializer.Serialize(new { shell = shellManifest });
+// gateway ships whichever prebuilt packages exist as a subfolder of
+// wwwroot/cockpit with their own manifest.json (currently "shell" and
+// "system", both copied prebuilt per docs/adr/0003-cockpit-ws-contract.md);
+// any page one of them reaches through a backend this slice doesn't have
+// (systemd units, networking, users, ...) has nothing real to show, which is
+// deliberate, not a bug to fix here.
+var cockpitRoot = Path.Combine(app.Environment.WebRootPath, "cockpit");
+var manifests = new Dictionary<string, JsonElement>();
+foreach (var dir in Directory.EnumerateDirectories(cockpitRoot))
+{
+    var manifestPath = Path.Combine(dir, "manifest.json");
+    if (File.Exists(manifestPath))
+        manifests[Path.GetFileName(dir)] = JsonDocument.Parse(File.ReadAllText(manifestPath)).RootElement;
+}
+var manifestsJson = JsonSerializer.Serialize(manifests);
 app.MapGet("/cockpit/manifests.json", () => Results.Text(manifestsJson, "application/json"));
-app.MapGet("/cockpit/manifests-i18n.js", () => Results.Text($$"""
+var manifestsJs = $$"""
     (function (root, data) {
         if (typeof define === 'function' && define.amd) {
             define(data);
@@ -88,11 +174,19 @@ app.MapGet("/cockpit/manifests-i18n.js", () => Results.Text($$"""
             root.manifests = data;
         }
     }(this, {{manifestsJson}}))
-    """, "text/javascript"));
+    """;
+// Real cockpit-ws serves both from the same handler (src/cockpit/packages.py's
+// load_manifests_js), "-i18n" only additionally keying off the client's
+// negotiated language -- which doesn't matter here (English only, see the
+// po.js route below), so both names get identical content.
+app.MapGet("/cockpit/manifests-i18n.js", () => Results.Text(manifestsJs, "text/javascript"));
+app.MapGet("/cockpit/manifests.js", () => Results.Text(manifestsJs, "text/javascript"));
 // No translation catalog is shipped (English only); this is the same empty
 // catalog shape real cockpit-ws falls back to when no better match exists
-// for the client's negotiated language.
-app.MapGet("/cockpit/po.js", () => Results.Text(
+// for the client's negotiated language. Every package's own index.html
+// references this as a same-directory "po.js", e.g. /cockpit/shell/po.js,
+// not a single shared path, hence the route parameter.
+app.MapGet("/cockpit/{package}/po.js", (string package) => Results.Text(
     """cockpit.locale({ "": { "plural-forms": (n) => (n != 1), "language": "en", "language-direction": "ltr" } })""",
     "text/javascript"));
 
@@ -100,6 +194,31 @@ app.MapGet("/health", (HttpContext context) =>
     SessionFromCookie(context, sessions) is not null ? Results.Ok(new { status = "ok" }) : Results.Unauthorized());
 
 app.MapGet("/cockpit/socket", async context => await HandleSocket(context, sessions, app.Logger));
+
+// Real cockpit-ws keeps the URL bar on a plain path like "/system" or
+// "/system/terminal" -- shell.js's own client-side router (pkg/shell/base-
+// index-pages.jsx) reads window.location.pathname itself to decide what to
+// show; the server's only job is to serve the same shell/index.html however
+// it was asked, so this is the catch-all for any path that isn't an actual
+// file in wwwroot and isn't one of the routes above.
+var shellIndexHtml = File.ReadAllText(Path.Combine(app.Environment.WebRootPath!, "cockpit", "shell", "index.html"))
+    // shell/index.html's own asset tags (shell.css, cockpit.js, ...) are all
+    // relative, written for being served at "/cockpit/shell/index.html".
+    // Served instead at a plain path like "/system" (so the URL bar matches
+    // the real product, see the fallback below), the browser would resolve
+    // them relative to "/" instead and 404 every one of them; a <base> tag
+    // fixes that without needing to rewrite each reference.
+    .Replace("<head>", "<head>\n  <base href=\"/cockpit/shell/\">");
+app.MapFallback(async context =>
+{
+    if (SessionFromCookie(context, sessions) is null)
+    {
+        context.Response.Redirect("/");
+        return;
+    }
+    context.Response.ContentType = "text/html";
+    await context.Response.WriteAsync(shellIndexHtml);
+});
 
 await app.RunAsync();
 
@@ -192,7 +311,7 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
 
     using var socket = await context.WebSockets.AcceptWebSocketAsync("cockpit1");
     using var cancel = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
-    var outbound = Channel.CreateUnbounded<ReadOnlyMemory<byte>>();
+    var outbound = Channel.CreateUnbounded<(ReadOnlyMemory<byte> Bytes, bool Text)>();
     var writer = PumpOutbound(socket, outbound.Reader, cancel.Token);
 
     try
@@ -220,11 +339,16 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
             var (channelName, payload) = Split(raw);
             if (channelName != "")
             {
-                // Forwarded to the channel's stdin, if it has one open (the
-                // terminal page's stream channel does; a one-shot spawn with
-                // nothing writing to it just never drains the queue).
                 if (channels.TryGetValue(channelName, out var dataCtx))
-                    dataCtx.Stdin.TryWrite(Encoding.UTF8.GetBytes(payload));
+                {
+                    if (dataCtx.IsDbus)
+                        HandleDbusMessage(channelName, payload, outbound.Writer, session!);
+                    else
+                        // Forwarded to the channel's stdin (the terminal
+                        // page's stream channel has one; a one-shot spawn
+                        // with nothing writing to it just never drains it).
+                        dataCtx.Stdin.TryWrite(Encoding.UTF8.GetBytes(payload));
+                }
                 continue;
             }
 
@@ -232,6 +356,14 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
             var command = message.TryGetProperty("command", out var c) ? c.GetString() : null;
             switch (command)
             {
+                case "ping":
+                    // transport.ts sends this every 30s and force-closes the
+                    // whole connection with problem "timeout" if it doesn't
+                    // see ANY message back from us in that window -- the
+                    // reply's content doesn't matter to it, only that one
+                    // arrives, but "pong" is what the real cockpit-ws sends.
+                    _ = SendControl(outbound.Writer, "", new { command = "pong" });
+                    break;
                 case "open":
                     HandleOpen(message, session!, outbound.Writer, channels, cancel.Token, logger);
                     break;
@@ -284,14 +416,74 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
     }
 }
 
-static void HandleOpen(JsonElement message, Session session, ChannelWriter<ReadOnlyMemory<byte>> outbound,
+static void HandleOpen(JsonElement message, Session session, ChannelWriter<(ReadOnlyMemory<byte> Bytes, bool Text)> outbound,
     ConcurrentDictionary<string, ChannelContext> channels, CancellationToken linked, ILogger logger)
 {
     var channel = message.GetProperty("channel").GetString() ?? "";
     var payload = message.TryGetProperty("payload", out var p) ? p.GetString() : null;
     var channelCancel = CancellationTokenSource.CreateLinkedTokenSource(linked);
     var stdin = System.Threading.Channels.Channel.CreateUnbounded<byte[]>();
-    channels[channel] = new ChannelContext(channelCancel, stdin.Writer);
+    channels[channel] = new ChannelContext(channelCancel, stdin.Writer, IsDbus: payload == "dbus-json3");
+
+    if (payload == "session-control")
+    {
+        // The real shell UI opens exactly one of these per page load, purely
+        // to receive idle-timeout "countdown"/"logout" control messages
+        // (pkg/shell/session.ts). This gateway does not implement idle
+        // timeout, but the shell UI treats this channel closing with any
+        // "problem" as a fatal early-boot failure (pkg/shell/shell.tsx:
+        // `if (problem && !ready) return <EarlyFailure />`), so it must stay
+        // open, not merely be acknowledged. It is closed like any other
+        // channel when the socket disconnects.
+        _ = SendControl(outbound, "", new { command = "ready", channel });
+        return;
+    }
+
+    if (payload == "dbus-json3" && message.TryGetProperty("bus", out var busEl) && busEl.GetString() == "internal")
+    {
+        // The shell's own bootstrap (pkg/shell/state.tsx, machines/machines.js)
+        // opens this exact channel to read cockpit.Config and watch
+        // cockpit.Machines over Cockpit's client-side-emulated "internal"
+        // D-Bus bus -- not a real system/session bus, so no real D-Bus
+        // involvement is needed on this side. Machines.set_ready() (and so
+        // Shell's own "ready" state, which gates its entire render) only
+        // fires once a "cockpit.Machines" proxy for "/machines" receives a
+        // property-changed notification, which requires both a "meta"
+        // message (so pkg/lib/cockpit.js's DBusProxy.define() knows the
+        // "Machines" property exists at all) and the "notify" itself, in
+        // that order, on this channel. Without this, the shell never
+        // becomes ready and silently renders nothing (no error, just an
+        // empty <div id="shell">) forever.
+        _ = SendControl(outbound, channel, new
+        {
+            meta = new Dictionary<string, object>
+            {
+                ["cockpit.Machines"] = new { properties = new Dictionary<string, object> { ["Machines"] = new { } } },
+            },
+        });
+        _ = SendControl(outbound, channel, new
+        {
+            notify = new Dictionary<string, object>
+            {
+                ["/machines"] = new Dictionary<string, object>
+                {
+                    ["cockpit.Machines"] = new Dictionary<string, object>
+                    {
+                        ["Machines"] = new Dictionary<string, object>
+                        {
+                            ["localhost"] = new Dictionary<string, object>
+                            {
+                                ["visible"] = new { v = true },
+                                ["address"] = new { v = "localhost" },
+                                ["label"] = new { v = "localhost" },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+        return;
+    }
 
     if (payload != "stream")
     {
@@ -325,7 +517,7 @@ static void HandleOpen(JsonElement message, Session session, ChannelWriter<ReadO
 }
 
 static async Task RunSpawn(string channel, string[] argv, Session session,
-    ChannelWriter<ReadOnlyMemory<byte>> outbound, ChannelReader<byte[]> stdin, CancellationToken token, ILogger logger)
+    ChannelWriter<(ReadOnlyMemory<byte> Bytes, bool Text)> outbound, ChannelReader<byte[]> stdin, CancellationToken token, ILogger logger)
 {
     try
     {
@@ -339,7 +531,7 @@ static async Task RunSpawn(string channel, string[] argv, Session session,
 }
 
 static async Task RunSpawnCore(string channel, string[] argv, Session session,
-    ChannelWriter<ReadOnlyMemory<byte>> outbound, ChannelReader<byte[]> stdin, CancellationToken token)
+    ChannelWriter<(ReadOnlyMemory<byte> Bytes, bool Text)> outbound, ChannelReader<byte[]> stdin, CancellationToken token)
 {
     if (argv.Length == 0)
     {
@@ -477,7 +669,7 @@ static async Task RunSpawnCore(string channel, string[] argv, Session session,
             var frame = new byte[channelBytes.Length + completeLength];
             channelBytes.CopyTo(frame, 0);
             Array.Copy(combined, 0, frame, channelBytes.Length, completeLength);
-            await outbound.WriteAsync(frame, token);
+            await outbound.WriteAsync((frame, Text: false), token);
         }
         if (pending.Length > 0)
         {
@@ -487,7 +679,7 @@ static async Task RunSpawnCore(string channel, string[] argv, Session session,
             var frame = new byte[channelBytes.Length + pending.Length];
             channelBytes.CopyTo(frame, 0);
             pending.CopyTo(frame, channelBytes.Length);
-            await outbound.WriteAsync(frame, token);
+            await outbound.WriteAsync((frame, Text: false), token);
         }
     }
     catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -567,16 +759,75 @@ static int LastCompleteUtf8Boundary(byte[] buffer)
     return len;
 }
 
-static async Task SendControl(ChannelWriter<ReadOnlyMemory<byte>> outbound, string channel, object body)
+// The fake "internal" D-Bus bus's own protocol messages (see HandleOpen's
+// dbus-json3 branch): a "call" (e.g. cockpit.Config.GetString) always
+// errors as "cockpit.Config.KeyError" -- the one error name
+// pkg/shell/state.tsx's #init_config() specifically treats as expected and
+// doesn't log -- since no real config store exists here; a "watch" (sent
+// by DBusProxy/DBusProxies to track property changes, used for the
+// cockpit.Machines proxy) is just acknowledged so its promise resolves
+// instead of hanging forever. "add-match"/"remove-match" carry no "id" and
+// expect no reply at all.
+static void HandleDbusMessage(string channel, string payload, ChannelWriter<(ReadOnlyMemory<byte> Bytes, bool Text)> outbound, Session session)
+{
+    var message = JsonDocument.Parse(payload).RootElement;
+    if (!message.TryGetProperty("id", out var idEl))
+        return;
+    var id = idEl.GetString();
+
+    if (message.TryGetProperty("call", out var call) && call.ValueKind == JsonValueKind.Array && call.GetArrayLength() >= 3)
+    {
+        var path = call[0].GetString();
+        var method = call[2].GetString();
+        if (path == "/user" && method == "GetAll")
+        {
+            // cockpit.user() (pkg/lib/cockpit.js) -- used by, among others,
+            // the real terminal page to pick which shell to spawn -- calls
+            // this and otherwise just hangs forever on a rejected promise,
+            // which is what an unconditional KeyError here did: the
+            // terminal page stayed on its "Loading..." placeholder with no
+            // visible error at all.
+            _ = SendControl(outbound, channel, new
+            {
+                reply = new object[]
+                {
+                    new
+                    {
+                        Id = new { v = 0 },
+                        Gid = new { v = 0 },
+                        Name = new { v = session.User },
+                        Full = new { v = session.User },
+                        Groups = new { v = Array.Empty<string>() },
+                        Home = new { v = $"C:\\Users\\{session.User}" },
+                        Shell = new { v = "powershell.exe" },
+                    },
+                },
+                id,
+            });
+            return;
+        }
+        _ = SendControl(outbound, channel, new { error = new[] { "cockpit.Config.KeyError", "not found" }, id });
+    }
+    else if (message.TryGetProperty("watch", out _))
+    {
+        _ = SendControl(outbound, channel, new { reply = new object[] { Array.Empty<object>() }, id });
+    }
+}
+
+static async Task SendControl(ChannelWriter<(ReadOnlyMemory<byte> Bytes, bool Text)> outbound, string channel, object body)
 {
     // "exitStatus" is renamed to the wire's "exit-status" key explicitly because
     // C# property names cannot contain '-'.
     var json = JsonSerializer.Serialize(body).Replace("\"exitStatus\"", "\"exit-status\"");
     var bytes = Encoding.UTF8.GetBytes(channel + "\n" + json);
-    await outbound.WriteAsync(bytes);
+    // The real client (pkg/lib/cockpit/_internal/transport.ts dispatch_data)
+    // rejects a binary frame whose channel prefix is empty ("Received invalid
+    // binary message without a channel") -- an empty-channel control message
+    // must travel as a WebSocket text frame, never binary.
+    await outbound.WriteAsync((bytes, Text: true));
 }
 
-static async Task PumpOutbound(WebSocket socket, ChannelReader<ReadOnlyMemory<byte>> reader, CancellationToken token)
+static async Task PumpOutbound(WebSocket socket, ChannelReader<(ReadOnlyMemory<byte> Bytes, bool Text)> reader, CancellationToken token)
 {
     try
     {
@@ -584,7 +835,8 @@ static async Task PumpOutbound(WebSocket socket, ChannelReader<ReadOnlyMemory<by
         {
             if (socket.State != WebSocketState.Open)
                 return;
-            await socket.SendAsync(frame, WebSocketMessageType.Binary, true, token);
+            var type = frame.Text ? WebSocketMessageType.Text : WebSocketMessageType.Binary;
+            await socket.SendAsync(frame.Bytes, type, true, token);
         }
     }
     catch (OperationCanceledException)
@@ -624,7 +876,7 @@ static async Task<string?> ReceiveMessage(WebSocket socket, CancellationToken to
     }
 }
 
-sealed record ChannelContext(CancellationTokenSource Cancel, ChannelWriter<byte[]> Stdin);
+sealed record ChannelContext(CancellationTokenSource Cancel, ChannelWriter<byte[]> Stdin, bool IsDbus = false);
 
 // Same-identity spawn uses .NET's own Process (full fidelity: real async pipe
 // reads, reliable exit detection). Cross-user spawn (NativeSpawn.Result) uses
@@ -722,20 +974,23 @@ sealed class LoginThrottle
     public void RecordSuccess(string remote, string user) => _failures.TryRemove(remote + "|" + user, out _);
 }
 
-// Cross-user process spawn via CreateProcessWithLogonW, bypassing .NET's
-// built-in ProcessStartInfo.UserName/Password path. That path leaves
-// STARTUPINFO.lpDesktop unset, so the child inherits (or tries to use) the
-// gateway's interactive window station/desktop, which a different Windows
-// account is not ACL'd to use; the observed failure was cmd.exe exiting
-// 0xC0000142 (STATUS_DLL_INIT_FAILED) with no output at all. Setting
-// lpDesktop to an empty string (not null) is the documented fix: it tells
-// Windows to give the new process its own, non-interactive desktop instead.
+// Cross-user process spawn via LogonUserW + CreateProcessAsUserW, bypassing
+// .NET's built-in ProcessStartInfo.UserName/Password path (which goes
+// through CreateProcessWithLogonW under the hood and leaves no way to
+// target a specific window station/desktop or to run the child under a
+// *different* logon than the caller's own session). The original failure
+// mode on this path was cmd.exe exiting 0xC0000142 (STATUS_DLL_INIT_FAILED)
+// with no output: a console-subsystem child cannot initialize across a
+// session boundary (see docs/adr/0003-cockpit-ws-contract.md). Running the
+// gateway itself in session 1 (the scheduled-task workaround used for every
+// test so far) sidesteps that entirely; CreateProcessAsUserW targeting
+// "winsta0\\default" plus GrantSessionAccess()'s ACL grant is what instead
+// makes this work from *session 0* -- a real Windows Service -- too.
 static class NativeSpawn
 {
     private const int StartfUseStdHandles = 0x100;
     private const int CreateNoWindow = 0x08000000;
     private const int CreateUnicodeEnvironment = 0x00000400;
-    private const int LogonWithProfile = 1;
     private const int HandleFlagInherit = 1;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -765,11 +1020,253 @@ static class NativeSpawn
         public int ProcessId, ThreadId;
     }
 
+    // CreateProcessWithLogonW (the original approach here) always launches
+    // through a fresh logon that inherits the *caller's* session -- when the
+    // caller is itself in session 0 (a real Windows Service, not this one's
+    // scheduled-task/interactive-session workaround), a console-subsystem
+    // child fails to start under it (STATUS_DLL_INIT_FAILED; see ADR 0003 /
+    // docs/progress.md). CreateProcessAsUserW with an explicit token does not
+    // have that restriction, but unlike CreateProcessWithLogonW it does not
+    // grant the new logon access to a window station/desktop, build the
+    // user's environment block, or load their profile on its own -- Start()
+    // below does all three explicitly, the same way PsExec and Microsoft's
+    // own KB165194 ("How to make a window station and desktop accessible
+    // after a service is installed") do it.
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern bool CreateProcessWithLogonW(string userName, string? domain, string password,
-        int logonFlags, string? applicationName, string commandLine, int creationFlags,
+    private static extern bool LogonUserW(string userName, string? domain, string password,
+        int logonType, int logonProvider, out IntPtr token);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool CreateProcessAsUserW(IntPtr token, string? applicationName, string commandLine,
+        IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles, int creationFlags,
         IntPtr environment, string currentDirectory, ref StartupInfo startupInfo,
         out ProcessInformation processInformation);
+
+    private const int Logon32LogonInteractive = 2;
+    private const int Logon32ProviderDefault = 0;
+
+    [DllImport("userenv.dll", SetLastError = true)]
+    private static extern bool CreateEnvironmentBlock(out IntPtr environment, IntPtr token, bool inherit);
+
+    [DllImport("userenv.dll", SetLastError = true)]
+    private static extern bool DestroyEnvironmentBlock(IntPtr environment);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ProfileInfo
+    {
+        public int Size;
+        public int Flags;
+        public string UserName;
+        public string? ProfilePath;
+        public string? DefaultPath;
+        public string? ServerName;
+        public string? PolicyPath;
+        public IntPtr Profile;
+    }
+
+    [DllImport("userenv.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool LoadUserProfileW(IntPtr token, ref ProfileInfo profileInfo);
+
+    [DllImport("userenv.dll", SetLastError = true)]
+    private static extern bool UnloadUserProfile(IntPtr token, IntPtr profile);
+
+    // --- window station / default desktop access grant (KB165194 approach) ---
+
+    private const uint WinstaAllAccess = 0x37F;
+    private const uint DesktopAllAccess = 0x1FF; // STANDARD_RIGHTS_REQUIRED | all DESKTOP_* bits
+    private const int AclRevision = 2;
+    private const int DaclSecurityInformation = 4;
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr OpenWindowStationW(string name, bool inherit, uint desiredAccess);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool CloseWindowStation(IntPtr handle);
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr OpenDesktopW(string name, uint flags, bool inherit, uint desiredAccess);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool CloseDesktop(IntPtr handle);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetUserObjectSecurity(IntPtr handle, ref int securityInformation,
+        IntPtr securityDescriptor, uint length, out uint lengthNeeded);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetUserObjectSecurity(IntPtr handle, ref int securityInformation,
+        IntPtr securityDescriptor);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool InitializeSecurityDescriptor(IntPtr securityDescriptor, uint revision);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetSecurityDescriptorDacl(IntPtr securityDescriptor, out bool daclPresent,
+        out IntPtr dacl, out bool daclDefaulted);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool SetSecurityDescriptorDacl(IntPtr securityDescriptor, bool daclPresent,
+        IntPtr dacl, bool daclDefaulted);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool InitializeAcl(IntPtr acl, uint length, int revision);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AclSizeInformation
+    {
+        public uint AceCount;
+        public uint AclBytesInUse;
+        public uint AclBytesFree;
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetAclInformation(IntPtr acl, ref AclSizeInformation info, uint infoLength, int infoClass);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetAce(IntPtr acl, uint aceIndex, out IntPtr ace);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool AddAce(IntPtr acl, int aclRevision, uint startingAceIndex, IntPtr aceList, uint aceListLength);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool AddAccessAllowedAce(IntPtr acl, int aclRevision, uint accessMask, IntPtr sid);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool ConvertStringSidToSidW(string stringSid, out IntPtr sid);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr handle);
+
+    // Adds an Everyone ACE to WinSta0's and its Default desktop's DACL, same
+    // as every interactive session already implicitly grants its own logon
+    // access to. Idempotent in effect (a duplicate ACE just means another
+    // redundant allow), called once at startup, not per-spawn: this is what
+    // lets a *session-0* CreateProcessAsUserW child reach a real window
+    // station/desktop pair instead of failing to initialize.
+    public static void GrantSessionAccess(ILogger logger)
+    {
+        if (!ConvertStringSidToSidW("S-1-1-0", out var everyoneSid)) // Everyone
+        {
+            logger.LogWarning("Could not resolve the Everyone SID ({Error}); spawned processes may fail " +
+                "to start if this gateway is ever run as a session-0 Windows Service.", Marshal.GetLastWin32Error());
+            return;
+        }
+        try
+        {
+            var winsta = OpenWindowStationW("WinSta0", false, 0x000F0000 /* READ_CONTROL */ | 0x00040000 /* WRITE_DAC */);
+            if (winsta != IntPtr.Zero)
+            {
+                try { GrantAccess(winsta, everyoneSid, WinstaAllAccess, logger, "WinSta0"); }
+                finally { CloseWindowStation(winsta); }
+            }
+            else
+            {
+                logger.LogWarning("Could not open WinSta0 ({Error}).", Marshal.GetLastWin32Error());
+            }
+
+            var desktop = OpenDesktopW("Default", 0, false, 0x000F0000 | 0x00040000);
+            if (desktop != IntPtr.Zero)
+            {
+                try { GrantAccess(desktop, everyoneSid, DesktopAllAccess, logger, "WinSta0\\Default"); }
+                finally { CloseDesktop(desktop); }
+            }
+            else
+            {
+                logger.LogWarning("Could not open the Default desktop ({Error}).", Marshal.GetLastWin32Error());
+            }
+        }
+        finally
+        {
+            LocalFree(everyoneSid);
+        }
+    }
+
+    private static void GrantAccess(IntPtr handle, IntPtr sid, uint accessMask, ILogger logger, string what)
+    {
+        var info = 0;
+        GetUserObjectSecurity(handle, ref info, IntPtr.Zero, 0, out var needed);
+        var sd = Marshal.AllocHGlobal((int)needed);
+        try
+        {
+            if (!GetUserObjectSecurity(handle, ref info, sd, needed, out needed))
+            {
+                logger.LogWarning("Could not read the security descriptor for {What} ({Error}).", what, Marshal.GetLastWin32Error());
+                return;
+            }
+            if (!GetSecurityDescriptorDacl(sd, out _, out var oldAcl, out _))
+            {
+                logger.LogWarning("Could not read the DACL for {What} ({Error}).", what, Marshal.GetLastWin32Error());
+                return;
+            }
+
+            var aceCount = 0u;
+            var oldBytesInUse = 0u;
+            if (oldAcl != IntPtr.Zero)
+            {
+                var aclInfo = new AclSizeInformation();
+                GetAclInformation(oldAcl, ref aclInfo, (uint)Marshal.SizeOf<AclSizeInformation>(), 2 /* AclSizeInformation */);
+                aceCount = aclInfo.AceCount;
+                oldBytesInUse = aclInfo.AclBytesInUse;
+            }
+
+            // ACCESS_ALLOWED_ACE is a 4-byte ACE_HEADER + 4-byte Mask + the
+            // SID itself (which already starts with its own 4-byte header);
+            // -4 because ACCESS_ALLOWED_ACE's declared SidStart overlaps the
+            // SID's own first DWORD.
+            var sidLength = GetLengthSid(sid);
+            var newAceSize = 8 + sidLength;
+            var newAclSize = oldBytesInUse + newAceSize + 8; // headroom for alignment
+            var newAcl = Marshal.AllocHGlobal((int)newAclSize);
+            var newSd = Marshal.AllocHGlobal((int)SecurityDescriptorMinLength);
+            try
+            {
+                if (!InitializeAcl(newAcl, newAclSize, AclRevision))
+                {
+                    logger.LogWarning("Could not initialize a new ACL for {What} ({Error}).", what, Marshal.GetLastWin32Error());
+                    return;
+                }
+                for (var i = 0u; i < aceCount; i++)
+                {
+                    if (!GetAce(oldAcl, i, out var ace))
+                        continue;
+                    var aceSize = (uint)Marshal.ReadInt16(ace, 2); // ACE_HEADER.AceSize
+                    AddAce(newAcl, AclRevision, 0xFFFFFFFF, ace, aceSize);
+                }
+                if (!AddAccessAllowedAce(newAcl, AclRevision, accessMask, sid))
+                {
+                    logger.LogWarning("Could not add the Everyone ACE for {What} ({Error}).", what, Marshal.GetLastWin32Error());
+                    return;
+                }
+                if (!InitializeSecurityDescriptor(newSd, 1 /* SECURITY_DESCRIPTOR_REVISION */))
+                {
+                    logger.LogWarning("Could not initialize a security descriptor for {What} ({Error}).", what, Marshal.GetLastWin32Error());
+                    return;
+                }
+                if (!SetSecurityDescriptorDacl(newSd, true, newAcl, false))
+                {
+                    logger.LogWarning("Could not attach the new DACL for {What} ({Error}).", what, Marshal.GetLastWin32Error());
+                    return;
+                }
+                var setInfo = DaclSecurityInformation;
+                if (!SetUserObjectSecurity(handle, ref setInfo, newSd))
+                    logger.LogWarning("Could not apply the new DACL to {What} ({Error}).", what, Marshal.GetLastWin32Error());
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(newAcl);
+                Marshal.FreeHGlobal(newSd);
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(sd);
+        }
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern uint GetLengthSid(IntPtr sid);
+
+    private const int SecurityDescriptorMinLength = 20; // SECURITY_DESCRIPTOR_MIN_LENGTH
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CreatePipe(out SafeFileHandle readHandle, out SafeFileHandle writeHandle,
@@ -844,6 +1341,9 @@ static class NativeSpawn
     {
         public required int Pid { get; init; }
         public required IntPtr ProcessHandle { private get; init; }
+        public required IntPtr Token { private get; init; }
+        public required IntPtr ProfileHandle { private get; init; }
+        public required IntPtr EnvironmentBlock { private get; init; }
         public required FileStream Stdout { get; init; }
         public required FileStream Stderr { get; init; }
         public required FileStream Stdin { get; init; }
@@ -876,6 +1376,16 @@ static class NativeSpawn
         public void Dispose()
         {
             CloseHandle(ProcessHandle);
+            // Unload the profile and destroy the environment block before
+            // closing the token they were both opened against; PsExec-style
+            // tools do this in the same order (profile/env first, token
+            // last) since UnloadUserProfile needs the token to still be
+            // valid.
+            if (ProfileHandle != IntPtr.Zero)
+                UnloadUserProfile(Token, ProfileHandle);
+            if (EnvironmentBlock != IntPtr.Zero)
+                DestroyEnvironmentBlock(EnvironmentBlock);
+            CloseHandle(Token);
             Stdout.Dispose();
             Stderr.Dispose();
             Stdin.Dispose();
@@ -884,65 +1394,109 @@ static class NativeSpawn
 
     public static Result Start(string[] argv, string workingDirectory, string user, string? domain, string password)
     {
-        var inheritable = new SecurityAttributes { Length = Marshal.SizeOf<SecurityAttributes>(), InheritHandle = 1 };
-
-        var (stdoutRead, stdoutWrite) = CreateOverlappedPipePair();
-        var (stderrRead, stderrWrite) = CreateOverlappedPipePair();
-        // A caller that never writes to Result.Stdin (a one-shot spawn) just
-        // leaves the write end open with nothing sent; the child's read of
-        // its own stdin blocks, same as it would with a real empty terminal
-        // input, until RunSpawnCore's own cancellation kills the process.
-        // Plain CreatePipe is fine for the write side: writes rarely block,
-        // so the non-cancellable-I/O problem overlapped stdout/stderr work
-        // around does not apply here.
-        if (!CreatePipe(out var stdinRead, out var stdinWrite, ref inheritable, 0))
+        if (!LogonUserW(user, domain, password, Logon32LogonInteractive, Logon32ProviderDefault, out var token))
             throw new Win32Exception(Marshal.GetLastWin32Error());
-        SetHandleInformation(stdinWrite, HandleFlagInherit, 0);
 
-        var startupInfo = new StartupInfo
+        var profileInfo = new ProfileInfo { Size = Marshal.SizeOf<ProfileInfo>(), UserName = user };
+        var environmentBlock = IntPtr.Zero;
+        try
         {
-            Cb = Marshal.SizeOf<StartupInfo>(),
-            Desktop = "",
-            Flags = StartfUseStdHandles,
-            StdInput = stdinRead.DangerousGetHandle(),
-            StdOutput = stdoutWrite.DangerousGetHandle(),
-            StdError = stderrWrite.DangerousGetHandle(),
-        };
+            // Ignored on failure: a profile that is already loaded (another
+            // concurrent spawn for the same user) returns false with
+            // ERROR_ALREADY_LOADED-ish semantics in practice without
+            // actually preventing the child from running; a genuine failure
+            // here just means %USERPROFILE%/HKCU are not fully set up for
+            // the child, not that it cannot start at all.
+            LoadUserProfileW(token, ref profileInfo);
 
-        var commandLine = QuoteCommandLine(argv);
-        var ok = CreateProcessWithLogonW(user, domain, password, LogonWithProfile, null, commandLine,
-            CreateNoWindow | CreateUnicodeEnvironment, IntPtr.Zero, workingDirectory, ref startupInfo,
-            out var processInfo);
-        var error = Marshal.GetLastWin32Error();
-        GC.KeepAlive(stdinRead);
-        GC.KeepAlive(stdoutWrite);
-        GC.KeepAlive(stderrWrite);
+            // CreateProcessAsUserW, unlike CreateProcessWithLogonW, inherits
+            // the *caller's* environment if lpEnvironment is NULL rather than
+            // building one for the target user -- build it explicitly.
+            if (!CreateEnvironmentBlock(out environmentBlock, token, false))
+                environmentBlock = IntPtr.Zero;
 
-        // The child-side handles must be closed on the parent's side once the
-        // child process has them, or the parent's read ends never see EOF.
-        // stdinWrite is the parent's side of stdin, not a child-side handle:
-        // it stays open so the gateway can still write to it (ForwardStdin).
-        stdinRead.Dispose();
-        stdoutWrite.Dispose();
-        stderrWrite.Dispose();
+            var inheritable = new SecurityAttributes { Length = Marshal.SizeOf<SecurityAttributes>(), InheritHandle = 1 };
 
-        if (!ok)
-        {
-            stdoutRead.Dispose();
-            stderrRead.Dispose();
-            stdinWrite.Dispose();
-            throw new Win32Exception(error);
+            var (stdoutRead, stdoutWrite) = CreateOverlappedPipePair();
+            var (stderrRead, stderrWrite) = CreateOverlappedPipePair();
+            // A caller that never writes to Result.Stdin (a one-shot spawn) just
+            // leaves the write end open with nothing sent; the child's read of
+            // its own stdin blocks, same as it would with a real empty terminal
+            // input, until RunSpawnCore's own cancellation kills the process.
+            // Plain CreatePipe is fine for the write side: writes rarely block,
+            // so the non-cancellable-I/O problem overlapped stdout/stderr work
+            // around does not apply here.
+            if (!CreatePipe(out var stdinRead, out var stdinWrite, ref inheritable, 0))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            SetHandleInformation(stdinWrite, HandleFlagInherit, 0);
+
+            var startupInfo = new StartupInfo
+            {
+                Cb = Marshal.SizeOf<StartupInfo>(),
+                // Not "" (the caller's own current window station/desktop):
+                // a session-0 caller's own desktop is not a usable target for
+                // a console-subsystem child. "winsta0\\default" is the
+                // station/desktop GrantSessionAccess() (called once at
+                // startup) has already granted Everyone access to.
+                Desktop = "winsta0\\default",
+                Flags = StartfUseStdHandles,
+                StdInput = stdinRead.DangerousGetHandle(),
+                StdOutput = stdoutWrite.DangerousGetHandle(),
+                StdError = stderrWrite.DangerousGetHandle(),
+            };
+
+            var commandLine = QuoteCommandLine(argv);
+            var ok = CreateProcessAsUserW(token, null, commandLine, IntPtr.Zero, IntPtr.Zero, true,
+                CreateNoWindow | CreateUnicodeEnvironment, environmentBlock, workingDirectory, ref startupInfo,
+                out var processInfo);
+            var error = Marshal.GetLastWin32Error();
+            GC.KeepAlive(stdinRead);
+            GC.KeepAlive(stdoutWrite);
+            GC.KeepAlive(stderrWrite);
+
+            // The child-side handles must be closed on the parent's side once the
+            // child process has them, or the parent's read ends never see EOF.
+            // stdinWrite is the parent's side of stdin, not a child-side handle:
+            // it stays open so the gateway can still write to it (ForwardStdin).
+            stdinRead.Dispose();
+            stdoutWrite.Dispose();
+            stderrWrite.Dispose();
+
+            if (!ok)
+            {
+                stdoutRead.Dispose();
+                stderrRead.Dispose();
+                stdinWrite.Dispose();
+                throw new Win32Exception(error);
+            }
+
+            CloseHandle(processInfo.Thread);
+            var result = new Result
+            {
+                Pid = processInfo.ProcessId,
+                ProcessHandle = processInfo.Process,
+                Token = token,
+                ProfileHandle = profileInfo.Profile,
+                EnvironmentBlock = environmentBlock,
+                Stdout = new FileStream(stdoutRead, FileAccess.Read, 4096, isAsync: true),
+                Stderr = new FileStream(stderrRead, FileAccess.Read, 4096, isAsync: true),
+                Stdin = new FileStream(stdinWrite, FileAccess.Write, 4096, isAsync: false),
+            };
+            token = IntPtr.Zero; // ownership moved into result, see catch below
+            environmentBlock = IntPtr.Zero;
+            profileInfo.Profile = IntPtr.Zero;
+            return result;
         }
-
-        CloseHandle(processInfo.Thread);
-        return new Result
+        catch
         {
-            Pid = processInfo.ProcessId,
-            ProcessHandle = processInfo.Process,
-            Stdout = new FileStream(stdoutRead, FileAccess.Read, 4096, isAsync: true),
-            Stderr = new FileStream(stderrRead, FileAccess.Read, 4096, isAsync: true),
-            Stdin = new FileStream(stdinWrite, FileAccess.Write, 4096, isAsync: false),
-        };
+            if (profileInfo.Profile != IntPtr.Zero)
+                UnloadUserProfile(token, profileInfo.Profile);
+            if (environmentBlock != IntPtr.Zero)
+                DestroyEnvironmentBlock(environmentBlock);
+            if (token != IntPtr.Zero)
+                CloseHandle(token);
+            throw;
+        }
     }
 
     private static string QuoteCommandLine(string[] argv)

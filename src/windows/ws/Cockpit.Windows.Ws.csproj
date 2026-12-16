@@ -14,4 +14,10 @@
          this slice is run straight from the build output, not published. -->
     <Content Update="wwwroot/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- UseWindowsService() is a no-op outside the Service Control Manager,
+         so this stays the same exe whether launched interactively, from a
+         scheduled task, or installed as a service (installer/). -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.0" />
+  </ItemGroup>
 </Project>
