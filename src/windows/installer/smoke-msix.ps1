@@ -20,10 +20,10 @@ function Test-CockpitService([string]$InstallLocation) {
     $service = Get-CimInstance Win32_Service -Filter "Name='Cockpit'"
     $account = $service.StartName -replace ' ', ''
     $binary = Join-Path $InstallLocation 'Cockpit.Windows.Ws.exe'
+    $processPath = (Get-Process -Id $service.ProcessId -ErrorAction SilentlyContinue).Path
     if ($service.State -ne 'Running' -or $service.StartMode -ne 'Auto' -or
-        $account -ne 'NT AUTHORITY\LocalService' -or
-        $service.PathName.Trim('"') -ne $binary) {
-        throw 'Service must be running automatically under LocalService from the installed MSIX.'
+        $account -notin 'NT AUTHORITY\LocalService', 'LocalService' -or $processPath -ne $binary) {
+        throw "Unexpected service configuration. State=$($service.State), StartMode=$($service.StartMode), StartName=$account, ImagePath=$($service.PathName), ProcessPath=$processPath, ExpectedPath=$binary"
     }
 
     $page = Invoke-WebRequest 'https://localhost:9090/' -NoProxy -SkipCertificateCheck -TimeoutSec 5 `
