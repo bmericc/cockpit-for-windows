@@ -22,7 +22,7 @@ function Test-CockpitService([string]$InstallLocation) {
     $binary = Join-Path $InstallLocation 'Cockpit.Windows.Ws.exe'
     $processPath = (Get-Process -Id $service.ProcessId -ErrorAction SilentlyContinue).Path
     if ($service.State -ne 'Running' -or $service.StartMode -ne 'Auto' -or
-        $account -notin 'NT AUTHORITY\LocalService', 'LocalService' -or $processPath -ne $binary) {
+        $account -notin 'NTAUTHORITY\LocalService', 'LocalService' -or $processPath -ne $binary) {
         throw "Unexpected service configuration. State=$($service.State), StartMode=$($service.StartMode), StartName=$account, ImagePath=$($service.PathName), ProcessPath=$processPath, ExpectedPath=$binary"
     }
 
@@ -42,6 +42,26 @@ function Test-CockpitService([string]$InstallLocation) {
     Write-Host 'LocalService, automatic startup, loopback HTTPS login and anonymous denial verified.'
 }
 
+function Test-CockpitLogin {
+    $user = "Cockpit$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+    $secret = ConvertTo-SecureString "A1!$([guid]::NewGuid())" -AsPlainText -Force
+    $localUser = New-LocalUser -Name $user -Password $secret
+    try {
+        $credential = [pscredential]::new($user, $secret)
+        $login = Invoke-WebRequest 'https://localhost:9090/cockpit/login' -NoProxy -SkipCertificateCheck `
+            -Authentication Basic -Credential $credential -SessionVariable cockpitSession -TimeoutSec 5
+        $shell = Invoke-WebRequest 'https://localhost:9090/system' -NoProxy -SkipCertificateCheck `
+            -WebSession $cockpitSession -TimeoutSec 5
+        if (($login.Content | ConvertFrom-Json).user -ne $user -or
+            $shell.Content -notmatch '<base href="/cockpit/shell/">') {
+            throw 'The local test account could not load the authenticated Shell.'
+        }
+        Write-Host 'Authenticated Windows login and Cockpit Shell response verified.'
+    } finally {
+        Remove-LocalUser -SID $localUser.SID
+    }
+}
+
 $work = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) "cockpit-msix-$([guid]::NewGuid())")).FullName
 $testPackage = Join-Path $work 'Cockpit-test.msix'
 try {
@@ -59,6 +79,7 @@ try {
     Test-CockpitService $installed.InstallLocation
     Restart-Service Cockpit
     Test-CockpitService $installed.InstallLocation
+    Test-CockpitLogin
 } finally {
     try {
         $installed = Get-AppxPackage -Name $packageName
