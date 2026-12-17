@@ -17,7 +17,9 @@ jobs:
           global-json-file: src/windows/installer/global.json
       - name: Build the Store package
         shell: pwsh
-        run: ./src/windows/installer/build-msix.ps1 -Version 0.1.2
+        run: |
+          ./src/windows/installer/build-msix.ps1 -Version 0.1.2 -PackageVersion 1.0.0.0
+          Get-Content artifacts/*.msix.sha256
       - name: Install, restart and remove on the hosted runner
         shell: pwsh
         run: |

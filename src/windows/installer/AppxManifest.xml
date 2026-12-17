@@ -7,7 +7,7 @@
          IgnorableNamespaces="uap desktop6 rescap">
   <Identity Name="663BahriMeriCANLI.CockpitforWindows"
             Publisher="CN=EBD2BC16-827A-4107-8DCB-5EAC82B783BD"
-            Version="0.1.2.0" ProcessorArchitecture="x64" />
+            Version="1.0.0.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Cockpit for Windows</DisplayName>
     <PublisherDisplayName>Bahri Meriç CANLI</PublisherDisplayName>

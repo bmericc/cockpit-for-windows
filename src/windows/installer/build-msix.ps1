@@ -2,15 +2,19 @@
 #Requires -Version 7.0
 param(
     [Parameter(Mandatory)][version]$Version,
+    [Parameter(Mandatory)][version]$PackageVersion,
     [string]$MakeAppx
 )
 $ErrorActionPreference = 'Stop'
-if ($Version.Build -lt 0 -or $Version.Revision -notin -1, 0 -or
+if ($Version.Build -lt 0 -or $Version.Revision -ne -1 -or
     $Version.Major -gt 65535 -or $Version.Minor -gt 65535 -or $Version.Build -gt 65535) {
-    throw 'Use a three-component Store version. The fourth component is reserved for the Microsoft Store.'
+    throw 'Use a three-component Cockpit version with components between 0 and 65535.'
+}
+if ($PackageVersion.Major -lt 1 -or $PackageVersion.Major -gt 65535 -or $PackageVersion.Minor -gt 65535 -or
+    $PackageVersion.Build -lt 0 -or $PackageVersion.Build -gt 65535 -or $PackageVersion.Revision -ne 0) {
+    throw 'Use a four-component Store version with a positive major version and a zero fourth component.'
 }
 $release = $Version.ToString(3)
-$packageVersion = "$release.0"
 if (!$MakeAppx) {
     $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'
     $MakeAppx = Get-ChildItem -LiteralPath $sdk -Directory | Where-Object Name -Match '^\d+(\.\d+){3}$' |
@@ -30,11 +34,11 @@ try {
     dotnet publish ../ws/Cockpit.Windows.Ws.csproj -c Release -r win-x64 --self-contained true `
         --artifacts-path "$work/dotnet" -o $payload -p:PublishSingleFile=true -p:DebugType=None `
         -p:CockpitStorePackage=true -p:EnableDefaultCompressedItems=false "-p:NuGetLockFilePath=$PSScriptRoot/packages.lock.json" `
-        "-p:Version=$release" "-p:FileVersion=$packageVersion" "-p:InformationalVersion=$release"
+        "-p:Version=$release" "-p:FileVersion=$release.0" "-p:InformationalVersion=$release"
     if ($LASTEXITCODE) { throw 'Gateway publish failed' }
 
     $manifest = [xml](Get-Content -Raw -LiteralPath "$PSScriptRoot/AppxManifest.xml")
-    $manifest.Package.Identity.Version = $packageVersion
+    $manifest.Package.Identity.Version = $PackageVersion.ToString(4)
     $manifest.Save("$payload/AppxManifest.xml")
     Copy-Item -LiteralPath "$PSScriptRoot/StoreAssets" -Destination $payload -Recurse
     Copy-Item -LiteralPath "$root/LICENSES", "$root/AUTHORS" -Destination $payload -Recurse
