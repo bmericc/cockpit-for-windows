@@ -33,6 +33,19 @@ var SessionTtl = TimeSpan.FromHours(8);
 if (!OperatingSystem.IsWindows())
     throw new PlatformNotSupportedException("The Windows gateway requires Windows.");
 
+var serviceMode = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService();
+#if COCKPIT_STORE_PACKAGE
+// Start menu activation opens the console served by the packaged service.
+if (!serviceMode)
+{
+    Process.Start(new ProcessStartInfo($"https://localhost:{Port}/") { UseShellExecute = true })?.Dispose();
+    return;
+}
+var lan = Array.Empty<LanAccess>();
+#else
+var lan = serviceMode ? LanAccess.Configured() : [];
+#endif
+
 var sessions = new SessionStore(SessionTtl);
 var logins = new LoginThrottle();
 
@@ -52,9 +65,7 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 // A no-op unless the Service Control Manager actually launched this process;
 // wires up the SCM's stop/shutdown signal and routes logs to the Windows
 // Event Log instead of a console nobody will read under a service.
-var serviceMode = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService();
 builder.Host.UseWindowsService(options => options.ServiceName = "Cockpit");
-var lan = serviceMode ? LanAccess.Configured() : [];
 using var serviceCertificate = serviceMode ? ServiceCertificate.LoadOrCreate(lan) : null;
 builder.WebHost.ConfigureKestrel(options =>
 {
