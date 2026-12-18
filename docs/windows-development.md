@@ -70,3 +70,5 @@ On an isolated Windows host with the MSI installed, run `pwsh -File tests/window
 Run `node tests/windows/check_session_menu.cjs` to check the menu observer against a late-mounted dropdown. In the signed-in Overview, check that System information shows the installed Cockpit version from `/static/windows-version.json`.
 
 Run `node tests/windows/check_hello_login.cjs` to exercise browser-side retries after custom protocol activation, including a resumed attempt. In a live browser, confirm the original login tab reaches `https://localhost:9090/system` after PIN entry.
+
+Run `node tests/windows/check_app_password_ui.cjs` to exercise the display-only credential values, copy action, and clearing of secrets when the Shell hides the settings page.
