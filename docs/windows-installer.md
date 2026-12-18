@@ -50,7 +50,7 @@ Use the unsigned `.msix` and its SHA-256 file from `artifacts/`. Partner Center 
 
 On Windows 11, select **Sign in with Windows Hello** at `https://localhost:9090/`. Allow the browser to open Cockpit when prompted. You can also open **Cockpit for Windows** in the Start menu and choose Windows Hello or your Windows password. The Windows Security prompt handles the PIN. The installed launcher does not open a separate console window. Terminal inside Cockpit runs under the Windows account that opened the app. The service continues to offer password login over HTTPS for browser URLs and existing integrations.
 
-With the MSI installed, starting Hello from the browser opens the signed-in UI at `https://localhost:9090/system`. The service serves the web UI and forwards the Cockpit WebSocket over a local named pipe to the verified desktop process.
+With the MSI installed, starting Hello from the browser opens the signed-in UI in the original tab at `https://localhost:9090/system`. The service serves the web UI and forwards the Cockpit WebSocket over a local named pipe to the verified desktop process.
 
 ## App passwords for cockpit-ws clients
 
@@ -60,6 +60,6 @@ An administrator can provision a limited S4U worker for a local Windows account 
 & "$env:ProgramFiles\Cockpit\configure-app-password.ps1" -User 'local-user'
 ```
 
-Sign in as that account at `https://localhost:9090/` and select **Session → Application password**. Copy the password when it is displayed and enter it as the password in the cockpit-ws or MCP client's HTTPS Basic authentication settings. Use the Windows account name shown alongside it. Replacing or revoking the password invalidates existing client sessions. The browser login keeps using Windows Hello or the Windows password.
+Sign in as that account at `https://localhost:9090/` and select **Session → Application password**. The page opens within the Cockpit Shell. Copy the password and Windows account using the separate copy buttons, and enter them in the cockpit-ws or MCP client's HTTPS Basic authentication settings. Replacing or revoking the password invalidates existing client sessions. The browser login keeps using Windows Hello or the Windows password.
 
 The worker starts at boot and uses the configured account's Windows permissions even when its desktop session is closed. S4U does not store the Windows password and cannot access network shares or EFS-encrypted files. To disable the worker and remove its app password configuration, run the same script with `-Remove` for that account. Remove configured workers before uninstalling Cockpit.

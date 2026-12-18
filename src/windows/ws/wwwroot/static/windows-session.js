@@ -10,7 +10,7 @@ if (window === window.top && location.origin === 'https://localhost:9090') {
         entry.setAttribute('role', 'none');
         const link = document.createElement('a');
         link.id = 'windows-app-password-link';
-        link.href = '/cockpit/system/app-password.html';
+        link.href = '/system/app-password';
         link.className = logout.className;
         link.setAttribute('role', 'menuitem');
         link.textContent = window.windowsText('Application password');

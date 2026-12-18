@@ -20,9 +20,13 @@ const row = {className:'pf-menu-item', before(entry){assert.equal(inserted,undef
 logout = {className:'pf-menu-link', closest(selector){assert.equal(selector,'li'); return row;}};
 callback();
 assert.equal(inserted.child.textContent,'Application password');
-assert.equal(inserted.child.href,'/cockpit/system/app-password.html');
+assert.equal(inserted.child.href,'/system/app-password');
 callback();
 inserted=undefined;
 callback();
 assert.equal(inserted.child.id,'windows-app-password-link');
+const page=fs.readFileSync(require('node:path').resolve(__dirname, '../../src/windows/ws/wwwroot/cockpit/system/app-password.html'), 'utf8');
+assert.match(page, /<code id="user">/);
+assert.match(page, /<code id="password">/);
+assert.doesNotMatch(page, /<input[^>]*id="(?:user|password)"/);
 console.log('Session portal: late opening, duplicate protection, and reopening passed.');

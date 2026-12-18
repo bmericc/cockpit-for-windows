@@ -50,8 +50,7 @@ if (!serviceMode && args.FirstOrDefault() == "--windows-hello-on-localhost")
     if (LocalHello.IsKey(localHelloKey) && WindowsLoginDialog.Verify(Port, launchHello: true))
     {
         using var logging = LoggerFactory.Create(_ => { });
-        await new LocalHello(localHelloKey).RunAsync(SessionTtl,
-            () => WindowsLoginDialog.OpenBrowser($"https://localhost:{Port}/hello#{localHelloKey}"),
+        await new LocalHello(localHelloKey).RunAsync(SessionTtl, null,
             (socket, session, token, logout) => ServeSocket(socket, session, logging.CreateLogger("Cockpit"), token, logout));
     }
     return;
@@ -254,7 +253,7 @@ app.Use(async (context, next) =>
     if (context.Request.Path.Equals("/cockpit/system/app-password.html", StringComparison.OrdinalIgnoreCase))
     {
         context.Response.Headers.CacheControl = "no-store";
-        context.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
+        context.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'self'";
         if (SessionFromCookie(context, sessions) is not { AppPassword: null })
         {
             context.Response.Redirect("/");
@@ -318,6 +317,10 @@ if (serviceMode)
         var key = context.Request.Headers["X-Cockpit-Hello"].ToString();
         if (!LocalHello.IsLocal(context) || !LocalHello.IsKey(key))
             return Results.Unauthorized();
+        // The browser may have received the cookie before its first response
+        // was interrupted by the external protocol activation.
+        if (SessionFromCookie(context, sessions)?.Hello?.MatchesKey(key) == true)
+            return Results.NoContent();
         var hello = new LocalHello(key);
         var sid = await hello.RedeemAsync(context.RequestAborted);
         if (sid is null)

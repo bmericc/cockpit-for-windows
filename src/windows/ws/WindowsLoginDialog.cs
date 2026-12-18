@@ -101,7 +101,8 @@ internal static class WindowsLoginDialog
 
         password.Click += (_, _) =>
         {
-            OpenBrowser($"https://localhost:{passwordPort}/");
+            if (!launchHello)
+                OpenBrowser($"https://localhost:{passwordPort}/");
             window.Close();
         };
         if (launchHello && hello.Enabled)

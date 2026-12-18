@@ -3,14 +3,16 @@
     // Shell restores its per-tab machine overlay before fetching packages.
     // Refresh only the local system menu on upgrades, including existing tabs.
     const api = window.cockpit;
-    const menu = api?.manifests?.system?.menu;
-    if (window === window.top && menu && api.sessionStorage) {
+    const currentSystem = api?.manifests?.system;
+    if (window === window.top && currentSystem?.menu && api.sessionStorage) {
         try {
             const key = api.sessionStorage.prefixedKey('v2-machines.json');
             const machines = JSON.parse(window.sessionStorage.getItem(key));
             const system = machines?.overlay?.localhost?.manifests?.system;
-            if (system && JSON.stringify(system.menu) !== JSON.stringify(menu)) {
-                system.menu = menu;
+            if (system && (JSON.stringify(system.menu) !== JSON.stringify(currentSystem.menu) ||
+                JSON.stringify(system.tools) !== JSON.stringify(currentSystem.tools))) {
+                system.menu = currentSystem.menu;
+                system.tools = currentSystem.tools;
                 window.sessionStorage.setItem(key, JSON.stringify(machines));
             }
         } catch {
@@ -31,7 +33,18 @@
         'Too many attempts. Wait and try again.': 'Çok fazla deneme yapıldı. Bekleyip tekrar deneyin.',
         'Wrong user name or password': 'Kullanıcı adı veya parola yanlış',
         'Sign in with Windows Hello': 'Windows Hello ile giriş',
+        'Waiting for Windows Hello…': 'Windows Hello doğrulaması bekleniyor…',
         'Application password': 'Uygulama parolası',
+        'Client authentication': 'İstemci kimlik doğrulaması',
+        'Windows account': 'Windows hesabı',
+        'Password status': 'Parola durumu',
+        'New application password': 'Yeni uygulama parolası',
+        'Copy user name': 'Kullanıcı adını kopyala',
+        'Copy password': 'Parolayı kopyala',
+        Copied: 'Kopyalandı',
+        'Select and copy this value manually.': 'Bu değeri seçip elle kopyalayın.',
+        'Replacing this password disconnects existing app-password sessions. Continue?': 'Parolayı yenilemek mevcut uygulama parolası oturumlarını keser. Devam edilsin mi?',
+        'Revoking this password disconnects existing app-password sessions. Continue?': 'Parolayı iptal etmek mevcut uygulama parolası oturumlarını keser. Devam edilsin mi?',
         'Back to Cockpit': 'Cockpit’e dön',
         'Use the application password to connect a cockpit-ws or MCP client with your Windows account.': 'Windows hesabınla cockpit-ws veya MCP istemcisine bağlanmak için uygulama parolasını kullan.',
         'Create application password': 'Uygulama parolası oluştur',

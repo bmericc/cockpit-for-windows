@@ -18,6 +18,9 @@ internal sealed class LocalHello(string key, string? workerSid = null)
 
     public static bool IsKey(string value) => value.Length == 64 && value.All(Uri.IsHexDigit);
 
+    public bool MatchesKey(string value) => IsKey(value) &&
+        CryptographicOperations.FixedTimeEquals(_key, Convert.FromHexString(value));
+
     public static bool IsLocal(HttpContext context) =>
         context.Request.IsHttps && string.Equals(context.Request.Host.Value, "localhost:9090", StringComparison.OrdinalIgnoreCase) &&
         context.Connection.LocalIpAddress is { } local && IPAddress.IsLoopback(local) &&

@@ -50,6 +50,11 @@
         }
     },
     "tools": {
+        "app-password": {
+            "label": "Application password",
+            "order": 110,
+            "keywords": [{ "matches": ["application password", "MCP", "cockpit-ws"] }]
+        },
         "terminal": {
             "label": "Terminal",
             "keywords": [
