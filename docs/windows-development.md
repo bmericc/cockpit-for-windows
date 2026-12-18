@@ -72,3 +72,5 @@ Run `node tests/windows/check_session_menu.cjs` to check the menu observer again
 Run `node tests/windows/check_hello_login.cjs` to exercise browser-side retries after custom protocol activation, including a resumed attempt. In a live browser, confirm the original login tab reaches `https://localhost:9090/system` after PIN entry.
 
 Run `node tests/windows/check_app_password_ui.cjs` to exercise the display-only credential values, copy action, and clearing of secrets when the Shell hides the settings page.
+
+Run `node tests/windows/check_app_password_locale.cjs` to check the settings page and Session entry in every supported Cockpit language, including right-to-left layout metadata. To diagnose client sign-in failures on a build with app-password logging, look for Cockpit warnings in the Windows Application log. Reasons are recorded without credentials or cookies.

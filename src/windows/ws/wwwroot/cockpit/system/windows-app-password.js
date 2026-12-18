@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-const t = window.windowsText;
+const t = window.cockpit.gettext;
 const status = document.getElementById('status');
 const create = document.getElementById('create');
 const revoke = document.getElementById('revoke');
@@ -14,6 +14,8 @@ let busy = false;
 
 document.querySelectorAll('[data-text]').forEach(node => { node.textContent = t(node.textContent); });
 document.title = t(document.title);
+document.documentElement.lang = window.cockpit.language.replaceAll('_', '-');
+document.documentElement.dir = window.cockpit.language_direction;
 if (window === window.top)
     document.querySelector('.app-passwords').setAttribute('data-standalone', '');
 

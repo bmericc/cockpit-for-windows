@@ -7,7 +7,7 @@ const body = {};
 const makeElement = tag => ({tag, attributes: {}, setAttribute(name,value){this.attributes[name]=value;},
  append(child){this.child=child;}});
 const document = {body, getElementById(id){return id === 'logout' ? logout : inserted?.child?.id === id ? inserted.child : undefined;}, createElement: makeElement};
-const window = {windowsText: x=>x}; window.top=window;
+const window = {cockpit: {gettext: text => text}}; window.top=window;
 class MutationObserver {
   constructor(handler){callback=handler;}
   observe(target, options){observed=target; assert.equal(options.subtree,true);}

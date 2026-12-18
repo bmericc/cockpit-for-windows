@@ -129,11 +129,12 @@ internal sealed class LocalHello(string key, string? workerSid = null)
         return pipe?.GetAccessControl().GetOwner(typeof(SecurityIdentifier))?.Value;
     }
 
-    public async Task ForwardAsync(HttpContext context, CancellationToken revoked = default)
+    public async Task ForwardAsync(HttpContext context, CancellationToken revoked = default, ILogger? logger = null)
     {
         await using var pipe = await ConnectAsync(OpenSocket, context.RequestAborted);
         if (pipe is null)
         {
+            logger?.LogWarning("Cockpit app password WebSocket rejected: the configured S4U worker did not accept the connection.");
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }

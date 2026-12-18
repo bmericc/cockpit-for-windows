@@ -13,7 +13,7 @@ if (window === window.top && location.origin === 'https://localhost:9090') {
         link.href = '/system/app-password';
         link.className = logout.className;
         link.setAttribute('role', 'menuitem');
-        link.textContent = window.windowsText('Application password');
+        link.textContent = window.cockpit.gettext('Application password');
         entry.append(link);
         item.before(entry);
     };

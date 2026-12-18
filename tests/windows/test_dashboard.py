@@ -43,7 +43,7 @@ class DashboardTests(unittest.TestCase):
         for section in ('menu', 'tools'):
             pages.extend(SYSTEM / (name + '.html') for name in manifest[section])
         # The gateway generates package translations and manifests at runtime.
-        dynamic = {'po.js', '../base1/po.js', '../manifests.js', '../manifests-i18n.js'}
+        dynamic = {'po.js', '../base1/po.js', '../shell/po.js', '../manifests.js', '../manifests-i18n.js'}
         for page in pages:
             html = page.read_text(encoding='utf-8')
             for asset in re.findall(r'(?:src|href)="([^"]+\.(?:css|js|svg))"', html):

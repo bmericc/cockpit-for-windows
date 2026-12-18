@@ -10,6 +10,8 @@
 
 **UI follow-up** — The installed MSI 0.1.3 now contains revision `b08574459`, including the integrated application password settings page, text-only credential values with copy buttons, and original-tab Hello flow. The installed executable hash matches the build, the HTTPS version resource reports 0.1.3, the service and S4U task are running, and the new menu manifest and web assets are present. The next live test is PIN completion in the original tab and the authenticated settings page.
 
+**Next release** — The application password settings page and Session entry follow all 27 Shell locale selections. The new build also logs app-password rejections and S4U connection failures without including credentials. A maintainer reported an MCP gateway 401 during the Windows server test. The target HTTPS service and configured account matched. The installed build did not log the rejection reason, and the gateway connector required reauthentication. A direct local credential test is pending.
+
 **MSIX CI** — Pushes to `main` run the MSIX service smoke test. The [first main run](https://github.com/bmericc/cockpit-for-windows/actions/runs/50240940980) passed at `d47f5a08b`.
 
 **Code signing** — SignPath Foundation declined the application on 2026-12-16 because the project had insufficient public visibility and adoption. It invited a new application once the project gains broader recognition. Before reapplying, gather links to independent coverage and evidence of sustained community activity. If evaluating paid SignPath, confirm publisher eligibility and current pricing. v0.1.2 remains unsigned. See the [application record](progress.md#2026-12-16--signpath-foundation-application).

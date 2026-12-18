@@ -14,11 +14,15 @@ const vm = require('node:vm');
     const events = {};
     let clipboard;
     const cockpit = {
+        gettext: text => text,
+        language: 'en',
+        language_direction: 'ltr',
         hidden: false,
         transport: {wait: callback => callback()},
         addEventListener(name, handler) { events[name] = handler; },
     };
     const document = {
+        documentElement: {},
         getElementById: element,
         querySelectorAll: () => [],
     };
@@ -26,7 +30,6 @@ const vm = require('node:vm');
         document,
         window: {
             cockpit, top: {},
-            windowsText: text => text,
             addEventListener() {},
         },
         navigator: {

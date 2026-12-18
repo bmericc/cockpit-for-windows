@@ -304,7 +304,7 @@ app.MapGet("/", () => Results.Content(loginHtml, "text/html", Encoding.UTF8));
 app.MapGet("/index.html", () => Results.Content(loginHtml, "text/html", Encoding.UTF8));
 
 if (desktopHello is null)
-    app.MapGet("/cockpit/login", (HttpContext context) => HandleLogin(context, sessions, logins, appPasswords));
+    app.MapGet("/cockpit/login", (HttpContext context) => HandleLogin(context, sessions, logins, appPasswords, app.Logger));
 else
     app.MapPost("/cockpit/hello", (HttpContext context) => desktopHello.Redeem(context, sessions, SessionTtl));
 
@@ -437,11 +437,11 @@ if (desktopHello is null)
 else
     await desktopHello.RunAsync(app);
 
-static IResult HandleLogin(HttpContext context, SessionStore sessions, LoginThrottle logins, AppPasswords? appPasswords)
+static IResult HandleLogin(HttpContext context, SessionStore sessions, LoginThrottle logins, AppPasswords? appPasswords, ILogger logger)
 {
     var remote = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
     var header = context.Request.Headers.Authorization.ToString();
-    if (!header.StartsWith("Basic ", StringComparison.Ordinal))
+    if (!header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
         return Results.Unauthorized();
 
     string user, password;
@@ -463,10 +463,13 @@ static IResult HandleLogin(HttpContext context, SessionStore sessions, LoginThro
 
     if (password.StartsWith(AppPasswords.Prefix, StringComparison.Ordinal))
     {
-        var grant = AppPasswords.IsClient(context.Request) ? appPasswords?.Authenticate(user, password) : null;
+        var isClient = AppPasswords.IsClient(context.Request);
+        var reason = isClient ? "app passwords unavailable" : "browser request";
+        var grant = isClient ? appPasswords?.Authenticate(user, password, out reason) : null;
         if (grant is null)
         {
             logins.RecordFailure(remote, user);
+            logger.LogWarning("Cockpit app password login rejected: {Reason}.", reason);
             return Results.Unauthorized();
         }
         logins.RecordSuccess(remote, user);
@@ -538,7 +541,7 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
     if (session.AppPassword is { } grant)
     {
         if (!grant.Revoked.IsCancellationRequested && AppPasswords.IsClient(context.Request))
-            await grant.Worker.ForwardAsync(context, grant.Revoked);
+            await grant.Worker.ForwardAsync(context, grant.Revoked, logger);
         else
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;

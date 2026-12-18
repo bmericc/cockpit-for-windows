@@ -27,17 +27,26 @@ internal sealed class AppPasswords(string root)
         return new LocalHello(key, sid);
     }
 
-    public Grant? Authenticate(string user, string password)
+    public Grant? Authenticate(string user, string password, out string reason)
     {
         if (!password.StartsWith(Prefix, StringComparison.Ordinal) ||
-            !LocalHello.IsKey(password[Prefix.Length..]) || !Directory.Exists(root))
+            !LocalHello.IsKey(password[Prefix.Length..]))
+        {
+            reason = "invalid app password format";
+            return null;
+        }
+        reason = "no matching configured Windows account";
+        if (!Directory.Exists(root))
             return null;
         var digest = Digest(password);
         foreach (var folder in Directory.EnumerateDirectories(root))
         {
             var account = Find(Path.GetFileName(folder));
-            if (account?.Authenticate(user, digest) is { } grant)
+            if (account is null || !account.MatchesUser(user))
+                continue;
+            if (account.Authenticate(digest, out var configured) is { } grant)
                 return grant;
+            reason = configured ? "app password did not match" : "app password not set";
         }
         return null;
     }
@@ -96,16 +105,22 @@ internal sealed class AppPasswords(string root)
         public string User => user;
         public bool Enabled { get { lock (_gate) return _verifier is not null; } }
 
-        public Grant? Authenticate(string suppliedUser, byte[] digest)
+        public bool MatchesUser(string suppliedUser)
         {
             var shortName = user[(user.LastIndexOf('\\') + 1)..];
-            if (!suppliedUser.Equals(user, StringComparison.OrdinalIgnoreCase) &&
-                !suppliedUser.Equals(shortName, StringComparison.OrdinalIgnoreCase) &&
-                !suppliedUser.Equals(".\\" + shortName, StringComparison.OrdinalIgnoreCase))
-                return null;
+            return suppliedUser.Equals(user, StringComparison.OrdinalIgnoreCase) ||
+                suppliedUser.Equals(shortName, StringComparison.OrdinalIgnoreCase) ||
+                suppliedUser.Equals(".\\" + shortName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public Grant? Authenticate(byte[] digest, out bool configured)
+        {
             lock (_gate)
-                return _verifier is not null && CryptographicOperations.FixedTimeEquals(_verifier, digest)
+            {
+                configured = _verifier is not null;
+                return _verifier is { } verifier && CryptographicOperations.FixedTimeEquals(verifier, digest)
                     ? new Grant(user, worker, _sessions.Token) : null;
+            }
         }
 
         public string Rotate()
