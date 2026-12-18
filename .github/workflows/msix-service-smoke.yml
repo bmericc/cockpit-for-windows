@@ -1,7 +1,7 @@
 name: Cockpit MSIX service smoke
 on:
   push:
-    branches: ['codex/msix-service-smoke-20261217']
+    branches: ['main']
 permissions:
   contents: read
 jobs:
