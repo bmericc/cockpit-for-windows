@@ -10,7 +10,7 @@
 
 **UI follow-up** — The installed MSI 0.1.3 now contains revision `b08574459`, including the integrated application password settings page, text-only credential values with copy buttons, and original-tab Hello flow. The installed executable hash matches the build, the HTTPS version resource reports 0.1.3, the service and S4U task are running, and the new menu manifest and web assets are present. The next live test is PIN completion in the original tab and the authenticated settings page.
 
-**Next release** — The application password settings page and Session entry follow all 27 Shell locale selections. The new build also logs app-password rejections and S4U connection failures without including credentials. A maintainer reported an MCP gateway 401 during the Windows server test. The target HTTPS service and configured account matched. The installed build did not log the rejection reason, and the gateway connector required reauthentication. A direct local credential test is pending.
+**MCP diagnostics** — The test PC runs a local 0.1.3 build from `9f8e57482` plus S4U handshake diagnostics. The refreshed MSI preserved app-password configuration and restored the running S4U task. Four live MCP `whoami` calls passed after installation. If the WebSocket returns 401 again, match the Gateway timestamp to the `Cockpit.Windows.Ws` Application event and check its stage, reason, timing, and HRESULT. The event source is registered on this test PC. MSI provisioning does not yet register it.
 
 **MSIX CI** — Pushes to `main` run the MSIX service smoke test. The [first main run](https://github.com/bmericc/cockpit-for-windows/actions/runs/50240940980) passed at `d47f5a08b`.
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Net;
 using System.Net.WebSockets;
@@ -11,6 +12,7 @@ internal sealed class LocalHello(string key, string? workerSid = null)
     private const string Protocol = "cockpit1";
     private const byte SignIn = 1;
     private const byte OpenSocket = 2;
+    private const int PipeHandshakeTimeoutMs = 750;
     private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(30);
     private readonly byte[] _key = Convert.FromHexString(key);
     private readonly string _pipeName = "CockpitHello-" +
@@ -131,10 +133,9 @@ internal sealed class LocalHello(string key, string? workerSid = null)
 
     public async Task ForwardAsync(HttpContext context, CancellationToken revoked = default, ILogger? logger = null)
     {
-        await using var pipe = await ConnectAsync(OpenSocket, context.RequestAborted);
+        await using var pipe = await ConnectAsync(OpenSocket, context.RequestAborted, logger);
         if (pipe is null)
         {
-            logger?.LogWarning("Cockpit app password WebSocket rejected: the configured S4U worker did not accept the connection.");
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
@@ -149,30 +150,70 @@ internal sealed class LocalHello(string key, string? workerSid = null)
         await Task.WhenAll(upstream, downstream);
     }
 
-    private async Task<NamedPipeClientStream?> ConnectAsync(byte action, CancellationToken token)
+    private async Task<NamedPipeClientStream?> ConnectAsync(byte action, CancellationToken token, ILogger? logger = null)
     {
+        var started = Stopwatch.GetTimestamp();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromMilliseconds(750));
+        timeout.CancelAfter(PipeHandshakeTimeoutMs);
         var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous,
             TokenImpersonationLevel.Anonymous);
+        var stage = "connect";
+        string? failure = null;
+        int? hresult = null;
         try
         {
             await pipe.ConnectAsync(timeout.Token);
+            stage = "check owner";
             if (workerSid is not null && pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier))?.Value != workerSid)
-                throw new UnauthorizedAccessException("The pipe owner does not match the configured account.");
+            {
+                failure = "worker owner mismatch";
+                return null;
+            }
             var challenge = new byte[32];
+            stage = "read challenge";
             await pipe.ReadExactlyAsync(challenge, timeout.Token);
             var message = new byte[33];
             message[0] = action;
             Proof(challenge, action).CopyTo(message, 1);
+            stage = "write proof";
             await pipe.WriteAsync(message, timeout.Token);
             var response = new byte[32];
+            stage = "read response";
             await pipe.ReadExactlyAsync(response, timeout.Token);
+            stage = "verify response";
             if (CryptographicOperations.FixedTimeEquals(response, Proof(challenge, action, response: true)))
                 return pipe;
+            failure = "invalid worker proof";
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { }
-        await pipe.DisposeAsync();
+        catch (OperationCanceledException)
+        {
+            failure = token.IsCancellationRequested ? "request canceled" : "handshake timeout";
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            failure = "access denied";
+            hresult = e.HResult;
+        }
+        catch (EndOfStreamException e)
+        {
+            failure = "pipe closed before handshake completed";
+            hresult = e.HResult;
+        }
+        catch (IOException e)
+        {
+            failure = "pipe I/O error";
+            hresult = e.HResult;
+        }
+        finally
+        {
+            if (failure is not null)
+            {
+                await pipe.DisposeAsync();
+                logger?.LogWarning("Cockpit app password WebSocket rejected during the S4U handshake. " +
+                    "Stage: {Stage}. Reason: {Reason}. Elapsed: {ElapsedMs} ms. Timeout: {TimeoutMs} ms. HRESULT: {HResult}.",
+                    stage, failure, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, PipeHandshakeTimeoutMs, hresult);
+            }
+        }
         return null;
     }
 
