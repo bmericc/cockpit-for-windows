@@ -1,10 +1,14 @@
-# Windows handoff · 2026-12-16
+# Windows handoff · 2026-12-18
 
-**Code signing** — The maintainer submitted the SignPath Foundation application. No approval is recorded yet. Check for a response before configuring EXE and MSI signing in GitHub Actions. v0.1.2 remains unsigned.
+**Microsoft Store** — Submission 1 is in certification for x64 package `1.0.0.0` with Cockpit `0.1.2`. The [isolated service test](https://github.com/bmericc/cockpit-for-windows/actions/runs/49999178186) at `5448ba534` passed. The `runFullTrust` and `packagedServices` justifications and the [public privacy policy URL](https://github.com/bmericc/cockpit-for-windows/blob/main/docs/privacy.md) are on file. Next, check the [Partner Center status](https://partner.microsoft.com/en-us/dashboard/products/9PJCMG62K809/overview) for the certification decision. Publishing is on hold until the owner selects Publish now. See the [Store submission record](progress.md#2026-12-17--microsoft-store-msix-draft).
+
+**MSIX CI** — Pushes to `main` run the MSIX service smoke test. The [first main run](https://github.com/bmericc/cockpit-for-windows/actions/runs/50240940980) passed at `d47f5a08b`.
+
+**Code signing** — SignPath Foundation declined the application on 2026-12-16 because the project had insufficient public visibility and adoption. It invited a new application once the project gains broader recognition. Before reapplying, gather links to independent coverage and evidence of sustained community activity. If evaluating paid SignPath, confirm publisher eligibility and current pricing. v0.1.2 remains unsigned. See the [application record](progress.md#2026-12-16--signpath-foundation-application).
 
 [v0.1.2](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.2) published at 05cc9c8a9. [Installer run](https://github.com/bmericc/cockpit-for-windows/actions/runs/49818478114) passed. The downloaded x64 MSI matched the SHA-256 file and reported ProductVersion 0.1.2. Next, verify the v0.1.1 to v0.1.2 upgrade on a disposable test host.
 
-**Dependabot** — `.github/dependabot.yml` tracks NuGet (`src/windows/ws`) and GitHub Actions monthly, grouped. Delete the stale `dependabot/npm_and_yarn/eslint-*` and `stylelint-*` branches from a machine with push access. Confirm the first Dependabot run after merge. `.gitguardian.yaml` excludes `tests/windows/**` from GitGuardian; old incidents need closing in its dashboard.
+**Dependabot** — `.github/dependabot.yml` tracks NuGet (`src/windows/ws`) and GitHub Actions monthly, grouped. Confirm the first Dependabot run after merge. `.gitguardian.yaml` excludes `tests/windows/**` from GitGuardian; old incidents need closing in its dashboard.
 
 **After f66c78c8b** — Both test hosts run the v0.1.1 MSI with newer web assets. Overview reads the installed service product version and the first eight SHA-256 digits of the installed windows.js. This file fingerprint can vary with line endings. Check the version under Overview after refreshing an existing tab. The Windows script updates only the cached localhost system menu before Shell starts. Keep the upstream bundle unchanged.
 

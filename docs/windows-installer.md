@@ -35,3 +35,13 @@ For a local build at the tagged revision, use PowerShell 7 on Windows with the S
 ```
 
 The script uses an isolated publish directory and a dedicated locked dependency graph for the single-file runtime. It restores WiX 5.0.2 into the build directory. Outputs are in `artifacts/`. The [smoke test](../src/windows/installer/smoke.ps1) runs only on disposable GitHub-hosted runners. It checks installation, service identity, HTTPS login form, certificate reuse across restart, redirects and removal. It does not submit credentials.
+
+## Microsoft Store MSIX
+
+The Store build uses the reserved Partner Center identity and targets x64 Windows 10 version 2004 or later. It requires the `packagedServices` capability to install `Cockpit` as an automatic service under `LocalService`. The Start menu entry opens `https://localhost:9090/` in the default browser. The Store gateway binds to loopback. Use a clean Windows VM for testing because the MSI uses the same service name and port.
+
+```powershell
+./src/windows/installer/build-msix.ps1 -Version 0.1.2 -PackageVersion 1.0.0.0
+```
+
+Use the unsigned `.msix` and its SHA-256 file from `artifacts/`. Partner Center signs the package after Store approval. Run `smoke-msix.ps1` as an administrator on a disposable Windows VM with the Windows SDK SignTool. It signs a copy with a temporary local certificate, checks the packaged service and authenticated Shell response, and removes the test package and signing certificate. The Store artifact retains its original bytes. [Microsoft Store upload formats](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/upload-app-packages)

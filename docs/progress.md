@@ -184,4 +184,30 @@ Added `.gitguardian.yaml` to exclude `tests/windows/**` from GitGuardian secret 
 
 ## Code signing follow-up
 
-The maintainer confirmed submitting the SignPath Foundation application for open-source code signing. Approval has not been confirmed. The v0.1.2 release shipped unsigned.
+The maintainer confirmed submitting the SignPath Foundation application for open-source code signing. The v0.1.2 release shipped unsigned.
+
+## 2026-12-16 — SignPath Foundation application
+
+SignPath Foundation declined the free code-signing application, citing insufficient evidence of public visibility and adoption. Its review considers community adoption, independent coverage or discussion, institutional backing, and sustained activity. The response gave no numerical threshold and invited the project to reapply after it gains broader recognition.
+
+SignPath suggested a paid subscription. On 2026-12-16, the Starter plan was listed at USD 500 per year before tax, billed up front. Its GlobalSign EV certificate requires a legally registered organization. [SignPath subscription details](https://docs.signpath.io/change-subscription)
+
+## 2026-12-17 — Microsoft Store MSIX draft
+
+Partner Center confirmed the Cockpit for Windows name reservation, the MSIX product draft, its package identity and the first submission draft. No package was uploaded or submitted for certification. Microsoft signs approved MSIX packages for Store distribution. The current MSI installs an automatic service under `LocalService`. Preserving it in MSIX requires the restricted `packagedServices` capability, which Microsoft reviews. [Store signing options](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options) · [App capabilities](https://learn.microsoft.com/windows/apps/package-and-deploy/app-capability-declarations)
+
+Partner Center marked Properties and Age ratings complete. The maintainer completed the IARC step. The draft retail price was USD 0. Saved English (United States) and Turkish (Türkiye) listing text and certification testing notes. Both listings still require a desktop screenshot. The Properties draft includes privacy text describing local Windows authentication and session handling. Before certification, publish the policy at a public URL and link it in the Store listing and app. The Packages section had no upload, and certification was disabled. [MSIX app properties](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/enter-app-properties)
+
+Uploaded separate English and Turkish 1600 × 900 PNG desktop screenshots captured from the live Windows 11 Overview on installed Cockpit v0.1.1, web fingerprint `c6308e89`. Redacted the signed-in account and computer name. Partner Center marked both listings and the overall Store listings section complete. Packages remained not started and the certification button was disabled.
+
+Built the x64 Store MSIX with the reserved Partner Center identity. The `1.0.0.0` package contains Cockpit `0.1.2` and declares the automatic `Cockpit` service under `LocalService`. Start menu activation opens localhost in the default browser. The Store service listens on loopback. The local package inspection verified 196 web assets against source. The [disposable Windows runner](https://github.com/bmericc/cockpit-for-windows/actions/runs/49999178186) at `5448ba534` verified installation, the executable path under WindowsApps, automatic startup mode, the service identity, loopback HTTPS, anonymous rejection, restart, authenticated Shell response with a disposable account, and removal. The downloaded unsigned artifact was 49,989,705 bytes with SHA-256 `1494c216691488aa5030dfe898a4eebc1a23071188de24218f4ae17d829104c7`.
+
+Uploaded that artifact to Partner Center. Validation displayed x64 Desktop, minimum Windows version `10.0.19041.0`, and an acceptance warning requiring approval of `runFullTrust` and `packagedServices`. Saved and confirmed Packages complete. The product remains in draft and certification was not submitted.
+
+Saved both restricted-capability justifications within Partner Center's 500-character limit. Submission options show complete, with manual publishing selected after certification. Partner Center lists App Developer Agreement 8.11 as accepted on 2026-12-17. Prepared the [privacy policy](privacy.md) for a public link before submission. [Microsoft Store privacy policy requirements](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies#105-personal-information)
+
+With maintainer approval, published the [privacy policy](https://github.com/bmericc/cockpit-for-windows/blob/main/docs/privacy.md) in commit `f4522dc38`. Verified public HTTP 200 and confirmed the saved URL in Partner Center Properties. Submitted the x64 MSIX and the restricted-capability justifications. The [product overview](https://partner.microsoft.com/en-us/dashboard/products/9PJCMG62K809/overview) reported **In certification** and confirmed publishing is on hold until Publish now is selected.
+
+## 2026-12-18 — MSIX smoke test on main
+
+Commit `d47f5a08b` moved the push trigger to `main`. The [first main run](https://github.com/bmericc/cockpit-for-windows/actions/runs/50240940980) built the x64 MSIX, verified Windows service installation, restart, and removal on the hosted Windows runner, and uploaded the tested package and checksum.

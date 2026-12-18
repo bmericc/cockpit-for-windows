@@ -84,3 +84,7 @@ For local installs generate a unique non-exportable server key on the target mac
 ## Installer preview
 
 The first x64 MSI uses the release tag for versioning, the LocalService identity and loopback HTTPS. See [installer notes](windows-installer.md). Validate authenticated command execution in session 0, upgrades and certificate trust before broader distribution. v0.1.1 adds opt-in LAN access for private IPv4 subnets. Code signing and service certificate lifecycle tooling remain open.
+
+SignPath Foundation declined the free code-signing application and invited the project to reapply after gaining broader public recognition. Track adoption evidence for a future application. See the [application record](progress.md#2026-12-16--signpath-foundation-application).
+
+The [Microsoft Store MSIX submission](progress.md#2026-12-17--microsoft-store-msix-draft) is in certification with the tested x64 package, public privacy policy URL and `runFullTrust` and `packagedServices` justifications. Publishing is on hold for manual release after review.
