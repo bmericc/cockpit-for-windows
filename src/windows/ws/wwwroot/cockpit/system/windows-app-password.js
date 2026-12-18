@@ -118,4 +118,8 @@ window.cockpit?.addEventListener('visibilitychange', () => {
     if (window.cockpit.hidden) clearSecret();
     else load();
 });
-load();
+if (window !== window.top && window.cockpit?.transport) {
+    window.cockpit.transport.wait(load);
+} else {
+    load();
+}
