@@ -1,0 +1,37 @@
+name: Cockpit MSIX service smoke
+on:
+  push:
+    branches: ['codex/msix-service-smoke-20261217']
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: src/windows/installer/global.json
+      - name: Build the Store package
+        shell: pwsh
+        run: |
+          ./src/windows/installer/build-msix.ps1 -Version 0.1.2 -PackageVersion 1.0.0.0
+          Get-Content artifacts/*.msix.sha256
+      - name: Install, restart and remove on the hosted runner
+        shell: pwsh
+        run: |
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'
+          $signTool = Get-ChildItem -Path "$sdk/*/x64/signtool.exe" |
+              Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          ./src/windows/installer/smoke-msix.ps1 -Msix (Get-Item artifacts/*.msix).FullName -SignTool $signTool.FullName -DisposableVm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cockpit-tested-store-msix
+          path: |
+            artifacts/*.msix
+            artifacts/*.msix.sha256
+          if-no-files-found: error
+          retention-days: 5

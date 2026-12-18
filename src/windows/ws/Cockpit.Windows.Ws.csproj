@@ -9,6 +9,10 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreLockedMode>true</RestoreLockedMode>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(CockpitStorePackage)' == 'true'">
+    <DefineConstants>$(DefineConstants);COCKPIT_STORE_PACKAGE</DefineConstants>
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
   <ItemGroup>
     <!-- Microsoft.NET.Sdk.Web copies wwwroot on publish, not on plain build;
          this slice is run straight from the build output, not published. -->
