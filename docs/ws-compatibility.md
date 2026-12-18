@@ -32,3 +32,9 @@ The internal /user GetAll reply contains one output tuple with a property dictio
 Dashboard metrics use direct processor counters with Win32_Processor.LoadPercentage as a fallback. Missing CPU, disk and network samples leave chart gaps and do not block memory or uptime updates.
 
 Storage lists logical volumes and physical drives. Networking lists adapter totals and IP configuration. Both are read-only. Overview uses direct PhysicalDisk or LogicalDisk counters and timed .NET interface byte deltas over a shared one-second sampling interval. When byte totals stay at zero but packet totals are available, the network fallback displays packets per second and the interface page shows packet totals. These are not estimates of byte throughput.
+
+## Local Windows Hello session
+
+On Windows 11 the local password page opens the desktop launcher through the installed `cockpit-windows-hello:` protocol. In the MSI browser flow, the launcher verifies the interactive user through Windows Hello and opens a named pipe accessible to that user and LocalService. The tab and launcher share a random key for this attempt. The service and launcher authenticate each pipe connection with a fresh challenge. The service accepts the one-time sign-in only over HTTPS at the local origin, sets the Cockpit cookie and relays the `cockpit1` WebSocket to the launcher. Terminal uses the existing same-process spawn path in the launcher. The PIN stays in Windows. Standalone HTTPS service clients continue to use HTTP Basic.
+
+The Start menu and MSIX Hello flows still open an ephemeral IPv4 loopback port with a random `*.localhost` hostname and exchange a one-time ticket for the Cockpit cookie.

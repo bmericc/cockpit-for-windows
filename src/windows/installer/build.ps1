@@ -17,11 +17,13 @@ try {
     $file = "Cockpit-$version-win-x64.msi"
     $msi = "$out/$file"
     New-Item -ItemType Directory -Path $work | Out-Null
+    # Browser and Start menu activation must not allocate a desktop console.
     dotnet publish ../ws/Cockpit.Windows.Ws.csproj -c Release -r win-x64 --self-contained true `
         --artifacts-path "$work/dotnet" -o $payload -p:PublishSingleFile=true -p:DebugType=None `
-        -p:EnableDefaultCompressedItems=false "-p:NuGetLockFilePath=$PSScriptRoot/packages.lock.json" `
+        -p:OutputType=WinExe -p:EnableDefaultCompressedItems=false "-p:NuGetLockFilePath=$PSScriptRoot/packages.lock.json" `
         "-p:Version=$version" "-p:FileVersion=$version.0" "-p:InformationalVersion=$version"
     if ($LASTEXITCODE) { throw 'Gateway publish failed' }
+    @{ version = $version } | ConvertTo-Json -Compress | Set-Content "$payload/wwwroot/static/windows-version.json" -Encoding utf8
     dotnet tool install wix --version 5.0.2 --allow-roll-forward --tool-path "$work/tools"
     if ($LASTEXITCODE) { throw 'WiX restore failed' }
     Push-Location $work

@@ -6,6 +6,8 @@
 2. Cover permission failures and cancellation, then validate service controls with a disposable test service. Review password retention, WebSocket expiry, bounded queues, listener scope and TLS before deployment.
 3. Validate System events and the line-based PowerShell console. Proposed follow-up modules include processes, additional event channels, ConPTY support, storage and network configuration beyond the read-only views, accounts, Windows Update, IIS and Hyper-V.
 
+On Windows 11, Windows Hello is available from Start and the local browser login page. The MSI browser flow keeps the Shell at `https://localhost:9090/system` and runs Terminal under the verified desktop user's Windows identity. The Windows service retains the password flow for HTTPS clients.
+
 ## Historical implementation plan
 
 The following sections preserve the original acceptance goals. For current behavior see [gateway coverage](ws-compatibility.md).

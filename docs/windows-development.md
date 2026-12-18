@@ -56,3 +56,15 @@ For development only, the account running the gateway can use `dotnet dev-certs 
 ## Shell language regression
 
 Run `py -3 tests/windows/check_locale.py` against a trusted local Gateway. This checks base1 catalog selection without logging in. In a signed-in browser select Türkçe, reload, and confirm Shell controls render, including “Oturumu kapat”. Check that cockpit.user() resolves with the account object and that no destructuring error occurs. Switch back to English to check cache isolation.
+
+## Windows Hello
+
+On Windows 11 with a PIN configured, select **Sign in with Windows Hello** at `https://localhost:9090/` and complete the Windows Security prompt. In the MSI browser flow, verify that the Shell opens at `https://localhost:9090/system`. To test the standalone flow, open **Cockpit for Windows** from Start or run a development gateway with `--windows-hello` in a regular desktop session. That flow opens the Shell at a temporary `cockpit-*.localhost` address. Open Terminal and run `whoami /user`. Compare the SID with the SID from a regular PowerShell window in the same Windows session. Sign out and confirm that the Hello session can no longer run commands. Cancel a new Hello prompt to verify the password option remains available.
+
+For an MSI test, verify that clicking the browser link opens Windows Security without launching a separate Windows Terminal window. Check again after the Shell has loaded. The interactive test can run alongside a working Cockpit service. Leave the existing service and its certificate in place.
+
+## App passwords
+
+On an isolated Windows host with the MSI installed, run `pwsh -File tests/windows/check_app_password_offline.ps1` from an elevated terminal. It creates a disposable local user that never signs in to the desktop, provisions its S4U worker, grants it start and stop rights on a disposable service, and drives the installed gateway over HTTPS and the `cockpit1` WebSocket. It checks the Windows SID, batch token and session ID, starts and stops the test service, and verifies revocation. It removes the task, service and user on exit. The separate browser check is to open **Session → Application password** from a signed-in localhost Shell.
+
+Run `node tests/windows/check_session_menu.cjs` to check the menu observer against a late-mounted dropdown. In the signed-in Overview, check that System information shows the installed Cockpit version from `/static/windows-version.json`.

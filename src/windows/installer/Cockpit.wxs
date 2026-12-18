@@ -39,10 +39,20 @@
     </Property>
     <Launch Condition="Installed OR WIX_UPGRADE_DETECTED OR NOT EXISTINGSERVICE"
             Message="Another service named Cockpit is already installed." />
+    <StandardDirectory Id="ProgramMenuFolder" />
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="Cockpit">
         <Component Id="Gateway" Guid="C1B49509-CB03-4ECB-A981-956F200989EC">
-          <File Id="GatewayExe" Source="$(var.Payload)\Cockpit.Windows.Ws.exe" KeyPath="yes" />
+          <File Id="GatewayExe" Source="$(var.Payload)\Cockpit.Windows.Ws.exe" KeyPath="yes">
+            <Shortcut Id="WindowsLoginShortcut" Directory="ProgramMenuFolder" Name="Cockpit for Windows"
+                      Arguments="--windows-hello" />
+          </File>
+          <RegistryKey Root="HKLM" Key="Software\Classes\cockpit-windows-hello">
+            <RegistryValue Type="string" Value="URL:Cockpit for Windows Hello" />
+            <RegistryValue Name="URL Protocol" Type="string" Value="" />
+            <RegistryValue Key="shell\open\command" Type="string"
+                           Value="&quot;[#GatewayExe]&quot; --windows-hello-on-localhost &quot;%1&quot;" />
+          </RegistryKey>
           <ServiceInstall Id="CockpitService" Name="Cockpit" DisplayName="Cockpit for Windows"
                           Description="Cockpit management console at https://localhost:9090/"
                           Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes"
@@ -67,6 +77,7 @@
       <Files Directory="Licenses" Include="$(var.Repo)\LICENSES\*.txt" />
       <Files Directory="INSTALLFOLDER" Include="$(var.Repo)\AUTHORS" />
       <Files Directory="INSTALLFOLDER" Include="$(var.Payload)\Cockpit.Windows.Ws.staticwebassets.endpoints.json" />
+      <Files Directory="INSTALLFOLDER" Include="$(var.Repo)\src\windows\installer\configure-app-password.ps1" />
     </Feature>
   </Package>
 </Wix>

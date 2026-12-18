@@ -34,20 +34,44 @@ if (!OperatingSystem.IsWindows())
     throw new PlatformNotSupportedException("The Windows gateway requires Windows.");
 
 var serviceMode = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService();
-#if COCKPIT_STORE_PACKAGE
-// Start menu activation opens the console served by the packaged service.
-if (!serviceMode)
+if (!serviceMode && args is ["--app-password-worker", var workerSid])
 {
-    Process.Start(new ProcessStartInfo($"https://localhost:{Port}/") { UseShellExecute = true })?.Dispose();
+    using var logging = LoggerFactory.Create(_ => { });
+    var logger = logging.CreateLogger("Cockpit app password");
+    await AppPasswords.WorkerFor(workerSid).RunAsync(SessionTtl, null,
+        (socket, session, token, logout) => ServeSocket(socket, session, logger, token, logout));
     return;
 }
+var localHelloKey = !serviceMode && args is ["--windows-hello-on-localhost", var activation] &&
+    activation.StartsWith("cockpit-windows-hello:", StringComparison.OrdinalIgnoreCase)
+    ? activation["cockpit-windows-hello:".Length..] : "";
+if (!serviceMode && args.FirstOrDefault() == "--windows-hello-on-localhost")
+{
+    if (LocalHello.IsKey(localHelloKey) && WindowsLoginDialog.Verify(Port, launchHello: true))
+    {
+        using var logging = LoggerFactory.Create(_ => { });
+        await new LocalHello(localHelloKey).RunAsync(SessionTtl,
+            () => WindowsLoginDialog.OpenBrowser($"https://localhost:{Port}/hello#{localHelloKey}"),
+            (socket, session, token, logout) => ServeSocket(socket, session, logging.CreateLogger("Cockpit"), token, logout));
+    }
+    return;
+}
+var launchHelloFromBrowser = !serviceMode && args.Contains("--windows-hello-from-browser", StringComparer.Ordinal);
+var desktopLogin = launchHelloFromBrowser || (!serviceMode && args is ["--windows-hello"]);
+#if COCKPIT_STORE_PACKAGE
+desktopLogin = !serviceMode;
 var lan = Array.Empty<LanAccess>();
 #else
 var lan = serviceMode ? LanAccess.Configured() : [];
 #endif
 
+if (desktopLogin && !WindowsLoginDialog.Verify(Port, launchHelloFromBrowser))
+    return;
+
+var desktopHello = desktopLogin ? new DesktopHello() : null;
 var sessions = new SessionStore(SessionTtl);
 var logins = new LoginThrottle();
+var appPasswords = serviceMode ? new AppPasswords(AppPasswords.Root) : null;
 
 // ContentRootPath (and from it, the default WebRootPath = <root>/wwwroot)
 // otherwise defaults to the caller's current working directory, which for a
@@ -59,7 +83,7 @@ var logins = new LoginThrottle();
 // regardless of who launched it or what their working directory was.
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
-    Args = args,
+    Args = desktopLogin ? [] : args,
     ContentRootPath = AppContext.BaseDirectory,
 });
 // A no-op unless the Service Control Manager actually launched this process;
@@ -69,6 +93,11 @@ builder.Host.UseWindowsService(options => options.ServiceName = "Cockpit");
 using var serviceCertificate = serviceMode ? ServiceCertificate.LoadOrCreate(lan) : null;
 builder.WebHost.ConfigureKestrel(options =>
 {
+    if (desktopHello is not null)
+    {
+        options.Listen(IPAddress.Loopback, 0);
+        return;
+    }
     if (serviceCertificate != null)
     {
         options.ListenLocalhost(Port, ConfigureListener);
@@ -137,6 +166,35 @@ var app = builder.Build();
 app.Use(async (context, next) =>
 {
     var request = context.Request;
+    if (desktopHello is not null)
+    {
+        if (!desktopHello.IsLocalRequest(context))
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+        context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+        if (request.Path == "/" && HttpMethods.IsGet(request.Method))
+        {
+            if (SessionFromCookie(context, sessions) is not null)
+                context.Response.Redirect("/system");
+            else
+            {
+                context.Response.ContentType = "text/html; charset=utf-8";
+                await context.Response.SendFileAsync(Path.Combine(app.Environment.WebRootPath!, "static", "windows-hello.html"));
+            }
+            return;
+        }
+        if (request.Path != "/cockpit/hello" && SessionFromCookie(context, sessions) is null)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+        await next();
+        return;
+    }
     if (request.IsHttps)
     {
         await next();
@@ -193,8 +251,19 @@ app.Use(async (context, next) =>
             context.Request.Path = "/cockpit" + path[afterHost..];
     }
 
+    if (context.Request.Path.Equals("/cockpit/system/app-password.html", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
+        if (SessionFromCookie(context, sessions) is not { AppPassword: null })
+        {
+            context.Response.Redirect("/");
+            return;
+        }
+    }
+
     if (context.Request.Path.StartsWithSegments("/cockpit/shell") &&
-        SessionFromCookie(context, sessions) is null)
+        SessionFromCookie(context, sessions) is not { AppPassword: null })
     {
         context.Response.Redirect("/");
         return;
@@ -228,10 +297,49 @@ var windowsName = WebUtility.HtmlEncode(WindowsBrand.DisplayName());
 var loginHtml = File.ReadAllText(Path.Combine(app.Environment.WebRootPath!, "index.html"))
     .Replace("<title>Windows</title>", $"<title>{windowsName}</title>")
     .Replace("<span id=\"windows-name\">Windows</span>", $"<span id=\"windows-name\">{windowsName}</span>");
+#if !COCKPIT_STORE_PACKAGE
+if (serviceMode)
+    loginHtml = loginHtml.Replace("data-local-hello=\"false\"", "data-local-hello=\"true\"");
+#endif
 app.MapGet("/", () => Results.Content(loginHtml, "text/html", Encoding.UTF8));
 app.MapGet("/index.html", () => Results.Content(loginHtml, "text/html", Encoding.UTF8));
 
-app.MapGet("/cockpit/login", (HttpContext context) => HandleLogin(context, sessions, logins));
+if (desktopHello is null)
+    app.MapGet("/cockpit/login", (HttpContext context) => HandleLogin(context, sessions, logins, appPasswords));
+else
+    app.MapPost("/cockpit/hello", (HttpContext context) => desktopHello.Redeem(context, sessions, SessionTtl));
+
+#if !COCKPIT_STORE_PACKAGE
+if (serviceMode)
+{
+    app.MapPost("/cockpit/hello/local", async (HttpContext context) =>
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        var key = context.Request.Headers["X-Cockpit-Hello"].ToString();
+        if (!LocalHello.IsLocal(context) || !LocalHello.IsKey(key))
+            return Results.Unauthorized();
+        var hello = new LocalHello(key);
+        var sid = await hello.RedeemAsync(context.RequestAborted);
+        if (sid is null)
+            return Results.Conflict();
+        SessionStore.SetCookie(context, sessions.CreateForLocalHello(hello, sid));
+        return Results.NoContent();
+    });
+    app.MapGet("/hello", (HttpContext context) =>
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers["X-Frame-Options"] = "DENY";
+        return Results.Content(loginHtml, "text/html", Encoding.UTF8);
+    });
+}
+#endif
+if (appPasswords is not null)
+{
+    app.MapPost("/cockpit/app-password/status",
+        (HttpContext context) => appPasswords.Manage(context, SessionFromCookie(context, sessions), statusOnly: true));
+    app.MapMethods("/cockpit/app-password", ["POST", "DELETE"],
+        (HttpContext context) => appPasswords.Manage(context, SessionFromCookie(context, sessions)));
+}
 
 // Real cockpit-ws builds these from every installed package's manifest.json
 // at request time (src/cockpit/packages.py's load_manifests_js/_json). This
@@ -293,7 +401,8 @@ app.MapGet("/cockpit/{package}/po.js", IResult (HttpContext context, string pack
 app.MapGet("/health", (HttpContext context) =>
     SessionFromCookie(context, sessions) is not null ? Results.Ok(new { status = "ok" }) : Results.Unauthorized());
 
-app.MapGet("/cockpit/socket", async context => await HandleSocket(context, sessions, app.Logger));
+app.MapGet("/cockpit/socket", async context => await HandleSocket(context, sessions, app.Logger,
+    desktopHello is null ? null : app.Lifetime));
 
 // Real cockpit-ws keeps the URL bar on a plain path like "/system" or
 // "/system/terminal" -- shell.js's own client-side router (pkg/shell/base-
@@ -311,7 +420,7 @@ var shellIndexHtml = File.ReadAllText(Path.Combine(app.Environment.WebRootPath!,
     .Replace("<head>", "<head>\n  <base href=\"/cockpit/shell/\">");
 app.MapFallback(async context =>
 {
-    if (SessionFromCookie(context, sessions) is null)
+    if (SessionFromCookie(context, sessions) is not { AppPassword: null })
     {
         context.Response.Redirect("/");
         return;
@@ -320,9 +429,12 @@ app.MapFallback(async context =>
     await context.Response.WriteAsync(shellIndexHtml);
 });
 
-await app.RunAsync();
+if (desktopHello is null)
+    await app.RunAsync();
+else
+    await desktopHello.RunAsync(app);
 
-static IResult HandleLogin(HttpContext context, SessionStore sessions, LoginThrottle logins)
+static IResult HandleLogin(HttpContext context, SessionStore sessions, LoginThrottle logins, AppPasswords? appPasswords)
 {
     var remote = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
     var header = context.Request.Headers.Authorization.ToString();
@@ -346,6 +458,20 @@ static IResult HandleLogin(HttpContext context, SessionStore sessions, LoginThro
     if (!logins.Allow(remote, user))
         return Results.StatusCode(StatusCodes.Status429TooManyRequests);
 
+    if (password.StartsWith(AppPasswords.Prefix, StringComparison.Ordinal))
+    {
+        var grant = AppPasswords.IsClient(context.Request) ? appPasswords?.Authenticate(user, password) : null;
+        if (grant is null)
+        {
+            logins.RecordFailure(remote, user);
+            return Results.Unauthorized();
+        }
+        logins.RecordSuccess(remote, user);
+        SessionStore.SetCookie(context, sessions.CreateForAppPassword(grant));
+        return Results.Json(new { user = grant.User });
+    }
+
+    var loginName = user;
     // "." = local account database. A UPN-style name ("user@domain", no
     // backslash) must instead carry no separate domain argument at all.
     string? domain = ".";
@@ -362,19 +488,13 @@ static IResult HandleLogin(HttpContext context, SessionStore sessions, LoginThro
 
     if (!NativeLogon.Validate(user, domain, password, out var identitySid))
     {
-        logins.RecordFailure(remote, user);
+        logins.RecordFailure(remote, loginName);
         return Results.Unauthorized();
     }
-    logins.RecordSuccess(remote, user);
+    logins.RecordSuccess(remote, loginName);
 
     var token = sessions.Create(user, domain, password, identitySid);
-    context.Response.Cookies.Append("cockpit", token, new CookieOptions
-    {
-        HttpOnly = true,
-        Secure = true,
-        SameSite = SameSiteMode.Strict,
-        Path = "/",
-    });
+    SessionStore.SetCookie(context, token);
     return Results.Json(new { user });
 }
 
@@ -394,7 +514,8 @@ static bool ValidOrigin(HttpContext context)
         string.Equals(origin.Authority, context.Request.Host.Value, StringComparison.OrdinalIgnoreCase);
 }
 
-static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogger logger)
+static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogger logger,
+    IHostApplicationLifetime? desktopLifetime)
 {
     var session = SessionFromCookie(context, sessions);
     if (session is null)
@@ -402,15 +523,43 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;
     }
-    if (!context.WebSockets.IsWebSocketRequest || !ValidOrigin(context) ||
+    var allowedOrigin = ValidOrigin(context) || (session.AppPassword is not null &&
+        !context.Request.Headers.ContainsKey("Origin") && AppPasswords.IsClient(context.Request));
+    if (!context.WebSockets.IsWebSocketRequest || !allowedOrigin ||
         !context.WebSockets.WebSocketRequestedProtocols.Contains("cockpit1"))
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
         return;
     }
 
+    if (session.AppPassword is { } grant)
+    {
+        if (!grant.Revoked.IsCancellationRequested && AppPasswords.IsClient(context.Request))
+            await grant.Worker.ForwardAsync(context, grant.Revoked);
+        else
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+
+    if (session.Hello is { } hello)
+    {
+        if (LocalHello.IsLocal(context))
+            await hello.ForwardAsync(context);
+        else
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+
     using var socket = await context.WebSockets.AcceptWebSocketAsync("cockpit1");
-    using var cancel = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    using var cancel = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted,
+        desktopLifetime?.ApplicationStopping ?? CancellationToken.None);
+    await ServeSocket(socket, session, logger, cancel.Token,
+        desktopLifetime is null ? null : desktopLifetime.StopApplication);
+}
+
+static async Task ServeSocket(WebSocket socket, Session session, ILogger logger, CancellationToken token, Action? logout)
+{
+    using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
     var outbound = Channel.CreateUnbounded<(ReadOnlyMemory<byte> Bytes, bool Text)>();
     var writer = PumpOutbound(socket, outbound.Reader, cancel.Token);
 
@@ -456,6 +605,9 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
             var command = message.TryGetProperty("command", out var c) ? c.GetString() : null;
             switch (command)
             {
+                case "logout" when logout is not null:
+                    logout();
+                    return;
                 case "ping":
                     // transport.ts sends this every 30s and force-closes the
                     // whole connection with problem "timeout" if it doesn't
@@ -687,7 +839,7 @@ static async Task RunSpawnCore(string channel, string[] argv, Session session,
         NativeSpawn.Result spawned;
         try
         {
-            spawned = NativeSpawn.Start(argv, workingDirectory, session.User, session.Domain, session.Password);
+            spawned = NativeSpawn.Start(argv, workingDirectory, session.User, session.Domain, session.Password ?? throw new InvalidOperationException("Missing Windows password."));
         }
         catch (Win32Exception error)
         {
@@ -1002,19 +1154,40 @@ sealed class Session
 {
     public required string User { get; init; }
     public required string? Domain { get; init; }
-    public required string Password { get; init; }
+    public required string? Password { get; init; }
     public required bool IsProcessIdentity { get; init; }
     public required DateTimeOffset Expiry { get; init; }
+    public LocalHello? Hello { get; init; }
+    public string? WindowsSid { get; init; }
+    public AppPasswords.Grant? AppPassword { get; init; }
 }
 
 sealed class SessionStore(TimeSpan ttl)
 {
     private readonly ConcurrentDictionary<string, Session> _sessions = new();
 
-    public string Create(string user, string? domain, string password, string? identitySid)
+    public string Create(string user, string? domain, string password, string? identitySid) =>
+        Add(user, domain, password, identitySid is not null && identitySid == CurrentProcessSid(), sid: identitySid);
+
+    public string CreateForProcessIdentity(string user) => Add(user, null, null, true);
+
+    public string CreateForLocalHello(LocalHello hello, string sid) => Add("", null, null, false, hello, sid);
+
+    public string CreateForAppPassword(AppPasswords.Grant grant) => Add(grant.User, null, null, false, appPassword: grant);
+
+    public static void SetCookie(HttpContext context, string token) =>
+        context.Response.Cookies.Append("cockpit", token, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = "/",
+        });
+
+    private string Add(string user, string? domain, string? password, bool isProcessIdentity,
+        LocalHello? hello = null, string? sid = null, AppPasswords.Grant? appPassword = null)
     {
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        var isProcessIdentity = identitySid is not null && identitySid == CurrentProcessSid();
         _sessions[token] = new Session
         {
             User = user,
@@ -1022,6 +1195,9 @@ sealed class SessionStore(TimeSpan ttl)
             Password = password,
             IsProcessIdentity = isProcessIdentity,
             Expiry = DateTimeOffset.UtcNow + ttl,
+            Hello = hello,
+            WindowsSid = sid,
+            AppPassword = appPassword,
         };
         return token;
     }
@@ -1030,7 +1206,7 @@ sealed class SessionStore(TimeSpan ttl)
     {
         if (!_sessions.TryGetValue(token, out var session))
             return null;
-        if (session.Expiry < DateTimeOffset.UtcNow)
+        if (session.Expiry < DateTimeOffset.UtcNow || session.AppPassword?.Revoked.IsCancellationRequested == true)
         {
             _sessions.TryRemove(token, out _);
             return null;

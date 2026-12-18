@@ -295,12 +295,23 @@
             Math.floor(m.uptime / 60) % 24 + t('h') + ' ' + m.uptime % 60 + t('m');
     }
 
+    async function loadVersion() {
+        try {
+            const response = await fetch('/static/windows-version.json', { cache: 'no-store' });
+            if (!response.ok) return;
+            const { version } = await response.json();
+            if (typeof version === 'string' && version)
+                get('cockpit-version').textContent = version;
+        } catch { /* Portable builds can report the version through inventory. */ }
+    }
+
     async function loadInventory() {
         try {
             const { GatewayVersion, PanelHash, ...info } = await query(inventory);
-            get('cockpit-version').textContent = GatewayVersion
-                ? 'Cockpit v' + GatewayVersion + (PanelHash ? ' · ' + t('Web UI') + ' #' + PanelHash : '')
-                : '';
+            const version = get('cockpit-version');
+            if (version.textContent === '—' && GatewayVersion)
+                version.textContent = GatewayVersion;
+            if (PanelHash) info['Web UI'] = '#' + PanelHash;
             get('facts').replaceChildren(...Object.entries(info).flatMap(([key, value]) =>
                 [node('dt', t(key)), node('dd', value || '—')]));
         } catch (error) {
@@ -444,14 +455,15 @@
     const title = overview ? 'Overview' : logs ? 'Logs' : storage ? 'Storage' : networking ? 'Networking' : 'Services';
     root.className = 'windows';
     root.innerHTML = `
-        <header><div style="margin-right:auto"><h1>${t(title)}</h1>
-        ${overview ? '<small id="cockpit-version"></small>' : ''}</div>
+        <header><div style="margin-right:auto"><h1>${t(title)}</h1></div>
         <span role="status" id="updated">${t('Loading…')}</span><button id="refresh">${t('Refresh')}</button></header>
     ` + (overview ? `
         <div class="metrics">${cards.map((name, i) => `
             <section id="metric${i}"><h2>${t(name)}</h2><strong>—</strong><small>${t('Waiting for data')}</small>
             <canvas width="600" height="120" aria-hidden="true"></canvas></section>`).join('')}</div>
-        <section><h2>${t('System information')}</h2><dl><dt>${t('Uptime')}</dt><dd id="uptime">—</dd></dl>
+        <section><h2>${t('System information')}</h2><dl>
+        <dt>${t('Uptime')}</dt><dd id="uptime">—</dd>
+        <dt>${t('Cockpit version')}</dt><dd id="cockpit-version">—</dd></dl>
         <dl id="facts">${t('Loading…')}</dl></section>
     ` : devices ? '<div id="devices"></div>' : logs ? `
         <section><h2>${t('System · Latest 50 events')}</h2>
@@ -465,7 +477,10 @@
         <table><thead><tr><th>${t('Service')}</th><th>${t('Status')}</th><th>${t('Action')}</th></tr></thead>
         <tbody id="rows"></tbody></table></section>
     `);
-    if (overview) loadInventory();
+    if (overview) {
+        loadVersion();
+        loadInventory();
+    }
     else if (!devices) get('filter').oninput = logs ? renderEvents : renderServices;
     get('refresh').onclick = () => {
         if (overview) loadInventory();

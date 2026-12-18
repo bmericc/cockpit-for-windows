@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+using System.IO.Pipes;
+using System.Net;
+using System.Net.WebSockets;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
+
+internal sealed class LocalHello(string key, string? workerSid = null)
+{
+    private const string Protocol = "cockpit1";
+    private const byte SignIn = 1;
+    private const byte OpenSocket = 2;
+    private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(30);
+    private readonly byte[] _key = Convert.FromHexString(key);
+    private readonly string _pipeName = "CockpitHello-" +
+        Convert.ToHexString(SHA256.HashData(Convert.FromHexString(key)));
+
+    public static bool IsKey(string value) => value.Length == 64 && value.All(Uri.IsHexDigit);
+
+    public static bool IsLocal(HttpContext context) =>
+        context.Request.IsHttps && string.Equals(context.Request.Host.Value, "localhost:9090", StringComparison.OrdinalIgnoreCase) &&
+        context.Connection.LocalIpAddress is { } local && IPAddress.IsLoopback(local) &&
+        context.Connection.RemoteIpAddress is { } remote && IPAddress.IsLoopback(remote) &&
+        context.Request.Headers.Origin.ToString().Equals("https://localhost:9090", StringComparison.OrdinalIgnoreCase);
+
+    public async Task RunAsync(TimeSpan sessionTtl, Action? openBrowser,
+        Func<WebSocket, Session, CancellationToken, Action?, Task> handle)
+    {
+        using var lifetime = workerSid is null
+            ? new CancellationTokenSource(TimeSpan.FromMinutes(2)) : new CancellationTokenSource();
+        using var capacity = new SemaphoreSlim(7);
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new InvalidOperationException("Missing desktop user.");
+        if (workerSid is not null && user.Value != workerSid)
+            throw new InvalidOperationException("The worker is running under the wrong Windows account.");
+        var security = new PipeSecurity();
+        security.SetAccessRuleProtection(true, false);
+        security.SetOwner(user);
+        security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
+            PipeAccessRights.FullControl, AccessControlType.Deny));
+        security.AddAccessRule(new PipeAccessRule(user, PipeAccessRights.FullControl, AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalServiceSid, null),
+            PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance | PipeAccessRights.Synchronize |
+            PipeAccessRights.ReadPermissions, AccessControlType.Allow));
+        var session = new Session
+        {
+            User = identity.Name,
+            Domain = null,
+            Password = null,
+            IsProcessIdentity = true,
+            Expiry = DateTimeOffset.UtcNow + sessionTtl,
+        };
+        var accepted = 0;
+        var active = new List<Task>();
+        var ready = false;
+        try
+        {
+            while (!lifetime.IsCancellationRequested)
+            {
+                await capacity.WaitAsync(lifetime.Token);
+                var pipe = NamedPipeServerStreamAcl.Create(_pipeName, PipeDirection.InOut, 8,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+                try
+                {
+                    if (!ready)
+                    {
+                        ready = true;
+                        openBrowser?.Invoke();
+                    }
+                    await pipe.WaitForConnectionAsync(lifetime.Token);
+                }
+                catch
+                {
+                    await pipe.DisposeAsync();
+                    throw;
+                }
+                active.RemoveAll(task => task.IsCompletedSuccessfully);
+                active.Add(ServeAsync(pipe));
+            }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        finally
+        {
+            lifetime.Cancel();
+            await Task.WhenAll(active);
+        }
+
+        async Task ServeAsync(NamedPipeServerStream pipe)
+        {
+            await using (pipe)
+            {
+                try
+                {
+                    using var handshake = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                    handshake.CancelAfter(TimeSpan.FromSeconds(2));
+                    var token = handshake.Token;
+                    var challenge = RandomNumberGenerator.GetBytes(32);
+                    await pipe.WriteAsync(challenge, token);
+                    var message = new byte[33];
+                    await pipe.ReadExactlyAsync(message, token);
+                    var action = message[0];
+                    if (!CryptographicOperations.FixedTimeEquals(message.AsSpan(1), Proof(challenge, action)))
+                        return;
+                    if (action == SignIn && workerSid is null && Interlocked.CompareExchange(ref accepted, 1, 0) == 0)
+                    {
+                        lifetime.CancelAfter(sessionTtl);
+                        await pipe.WriteAsync(Proof(challenge, action, response: true), token);
+                    }
+                    else if (action == OpenSocket && (workerSid is not null || Volatile.Read(ref accepted) == 1))
+                    {
+                        await pipe.WriteAsync(Proof(challenge, action, response: true), token);
+                        using var socket = WebSocket.CreateFromStream(pipe, true, Protocol, KeepAlive);
+                        await handle(socket, session, lifetime.Token, workerSid is null ? lifetime.Cancel : null);
+                    }
+                }
+                catch (Exception e) when (e is IOException or OperationCanceledException or WebSocketException) { }
+                finally { capacity.Release(); }
+            }
+        }
+    }
+
+    public async Task<string?> RedeemAsync(CancellationToken token)
+    {
+        await using var pipe = await ConnectAsync(SignIn, token);
+        return pipe?.GetAccessControl().GetOwner(typeof(SecurityIdentifier))?.Value;
+    }
+
+    public async Task ForwardAsync(HttpContext context, CancellationToken revoked = default)
+    {
+        await using var pipe = await ConnectAsync(OpenSocket, context.RequestAborted);
+        if (pipe is null)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        using var inner = WebSocket.CreateFromStream(pipe, false, Protocol, KeepAlive);
+        using var outer = await context.WebSockets.AcceptWebSocketAsync(Protocol);
+        using var relay = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, revoked);
+        var upstream = CopyAsync(outer, inner, relay.Token);
+        var downstream = CopyAsync(inner, outer, relay.Token);
+        await Task.WhenAny(upstream, downstream);
+        await relay.CancelAsync();
+        await Task.WhenAll(upstream, downstream);
+    }
+
+    private async Task<NamedPipeClientStream?> ConnectAsync(byte action, CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromMilliseconds(750));
+        var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous,
+            TokenImpersonationLevel.Anonymous);
+        try
+        {
+            await pipe.ConnectAsync(timeout.Token);
+            if (workerSid is not null && pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier))?.Value != workerSid)
+                throw new UnauthorizedAccessException("The pipe owner does not match the configured account.");
+            var challenge = new byte[32];
+            await pipe.ReadExactlyAsync(challenge, timeout.Token);
+            var message = new byte[33];
+            message[0] = action;
+            Proof(challenge, action).CopyTo(message, 1);
+            await pipe.WriteAsync(message, timeout.Token);
+            var response = new byte[32];
+            await pipe.ReadExactlyAsync(response, timeout.Token);
+            if (CryptographicOperations.FixedTimeEquals(response, Proof(challenge, action, response: true)))
+                return pipe;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { }
+        await pipe.DisposeAsync();
+        return null;
+    }
+
+    private byte[] Proof(byte[] challenge, byte action, bool response = false)
+    {
+        var message = new byte[34];
+        challenge.CopyTo(message, 0);
+        message[32] = action;
+        message[33] = response ? (byte)1 : (byte)0;
+        return HMACSHA256.HashData(_key, message);
+    }
+
+    private static async Task CopyAsync(WebSocket source, WebSocket target, CancellationToken token)
+    {
+        var buffer = new byte[16 * 1024];
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                var result = await source.ReceiveAsync(buffer.AsMemory(), token);
+                if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    await target.CloseOutputAsync(source.CloseStatus ?? WebSocketCloseStatus.NormalClosure, null, token);
+                    return;
+                }
+                await target.SendAsync(buffer.AsMemory(0, result.Count), result.MessageType, result.EndOfMessage, token);
+            }
+        }
+        catch (Exception e) when (e is IOException or WebSocketException or OperationCanceledException) { }
+    }
+}

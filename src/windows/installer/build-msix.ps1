@@ -36,6 +36,7 @@ try {
         -p:CockpitStorePackage=true -p:EnableDefaultCompressedItems=false "-p:NuGetLockFilePath=$PSScriptRoot/packages.lock.json" `
         "-p:Version=$release" "-p:FileVersion=$release.0" "-p:InformationalVersion=$release"
     if ($LASTEXITCODE) { throw 'Gateway publish failed' }
+    @{ version = $release } | ConvertTo-Json -Compress | Set-Content "$payload/wwwroot/static/windows-version.json" -Encoding utf8
 
     $manifest = [xml](Get-Content -Raw -LiteralPath "$PSScriptRoot/AppxManifest.xml")
     $manifest.Package.Identity.Version = $PackageVersion.ToString(4)

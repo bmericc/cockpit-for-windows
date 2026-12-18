@@ -62,6 +62,10 @@
             </button>
           </div>
         </form>
+        <div class="form-group login-actions" id="windows-hello" hidden>
+          <a class="pf-v6-c-button pf-m-secondary login-button" id="windows-hello-link" data-local-hello="false"
+             href="cockpit-windows-hello:">Sign in with Windows Hello</a>
+        </div>
       </div>
     </div>
   </div>
@@ -70,6 +74,50 @@
     const form = document.getElementById('login-form');
     const errorGroup = document.getElementById('error-group');
     const errorMessage = document.getElementById('login-error-message');
+    const helloLink = document.getElementById('windows-hello-link');
+    if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+      helloLink.textContent = windowsText(helloLink.textContent);
+      document.getElementById('windows-hello').hidden = false;
+    }
+    if (helloLink.dataset.localHello === 'true') {
+      helloLink.addEventListener('click', event => {
+        if (location.origin !== 'https://localhost:9090') {
+          event.preventDefault();
+          location.replace('https://localhost:9090/');
+          return;
+        }
+        const key = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+          byte => byte.toString(16).padStart(2, '0')).join('');
+        helloLink.href = 'cockpit-windows-hello:' + key;
+        errorGroup.hidden = true;
+      });
+      if (location.pathname === '/hello') {
+        const key = location.hash.slice(1);
+        history.replaceState(null, '', '/');
+        if (/^[0-9a-f]{64}$/i.test(key)) completeHello(key);
+      }
+    }
+
+    async function completeHello(key) {
+      try {
+        for (let tries = 0; tries < 8; tries++) {
+          const response = await fetch('/cockpit/hello/local', {
+            method: 'POST',
+            headers: { 'X-Cockpit-Hello': key },
+          });
+          if (response.ok) {
+            location.replace('/system');
+            return;
+          }
+          if (response.status !== 409)
+            break;
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+      } catch {
+        // The user can start another attempt or use their password.
+      }
+      showError(windowsText('Windows Hello sign-in did not complete. Try again or use your password.'));
+    }
 
     function showError(text) {
       errorMessage.textContent = text;

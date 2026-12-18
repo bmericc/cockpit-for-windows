@@ -211,3 +211,41 @@ With maintainer approval, published the [privacy policy](https://github.com/bmer
 ## 2026-12-18 — MSIX smoke test on main
 
 Commit `d47f5a08b` moved the push trigger to `main`. The [first main run](https://github.com/bmericc/cockpit-for-windows/actions/runs/50240940980) built the x64 MSIX, verified Windows service installation, restart, and removal on the hosted Windows runner, and uploaded the tested package and checksum.
+
+## 2026-12-18 — Local Windows Hello
+
+Added Windows Hello to the Windows 11 Start menu entry point and the local browser login page alongside the password choice. Both installers register the browser-to-app protocol, which launches the native prompt without transferring any credential. After verification, the launcher starts a private loopback gateway in the user's process. The browser obtains the regular Cockpit cookie with a short-lived, one-time ticket. Terminal uses that process's Windows identity.
+
+On Windows 11 build 26300, a development build displayed the Windows Security PIN prompt. A Windows fixture passed checks for wrong host, origin, ticket and remote address, ticket replay and secure cookie attributes. A separate Windows transport test loaded the Shell, opened the `cockpit1` WebSocket, ran PowerShell through a stream and matched its SID to the interactive Windows user. The maintainer reported a successful PIN sign-in from the launcher. The browser link was checked for loopback-only visibility and both installer registrations were inspected. The live service stayed running.
+
+The maintainer approved an in-place upgrade on the Windows 11 test PC from MSI 0.1.1 to the local 0.1.3 development build. Windows Installer returned 0. The 0.1.3 service was running on port 9090, the existing LAN opt-in was preserved, and the refreshed browser login page displayed both the password form and the Windows Hello link.
+
+The maintainer confirmed that browser activation accepted the PIN and opened Cockpit. The installed Hello gateway's owner SID matched the desktop session. The MSI 0.1.3 console app host left a separate Windows Terminal window open. MSI publishing now selects the Windows GUI app host, as Store publishing already does. The Windows 0.1.4 x64 payload reports PE subsystem Windows GUI (2), compared with Windows CUI (3) in the installed 0.1.3 build. All 17 Windows tests passed.
+
+Windows Installer returned 0 for the local upgrade to 0.1.4. The installed executable reports GUI subsystem (2), Cockpit is running as the automatic LocalService service, and the LAN opt-in and Hello login link are present.
+
+The maintainer reached the Shell through the local browser link and PIN on 0.1.4. The installed gateway owned the temporary loopback listener, and its owner SID matched the desktop session. No new Windows Terminal process or gateway console host was present after sign-in. After the maintainer opened Terminal in Cockpit, Windows reported the same owner SID for its PowerShell process, the Hello gateway and the desktop shell.
+
+The maintainer requested that MSI browser sign-in stay on port 9090. Local MSI 0.1.5 relays the Cockpit WebSocket from the HTTPS service to the verified desktop user over a Windows named pipe. The installed service passed a Windows fixture for the unchanged Shell URL, cross-origin rejection, ticket replay rejection, authenticated WebSocket, PowerShell owner SID and worker shutdown on logout. All 17 Windows tests passed. The fixture provided the verified worker without entering a PIN. The maintainer confirmed that the browser opened the native PIN prompt on 0.1.5, but reported a sign-in error after verification. In 0.1.6, the verified launcher opens the HTTPS callback after the pipe is ready, so completion does not depend on the originating browser tab continuing to execute after protocol activation.
+
+MSI 0.1.6 installed successfully. The callback route returned HTTPS 200 with caching disabled, the installed service passed the transport fixture again, and all 17 Windows tests passed. In the live test the maintainer reached `https://localhost:9090/system` after entering the PIN and opened the Cockpit Terminal. Windows confirmed that the Terminal, the Hello worker and the desktop shell shared the same owner SID. The worker had no console host child.
+
+## Next Windows release
+
+The maintainer selected `v0.1.3` as the successor to `v0.1.2`. Built the updated x64 MSI from the tested Hello source. Read ProductVersion 0.1.3 from the MSI Property table and verified its SHA-256. The installed 0.1.6 development build remains the live test service. No tag or release was created.
+
+## App password feasibility
+
+The maintainer wants Cockpit-generated app passwords for cockpit-ws/MCP clients, including when there is no interactive Windows session. App-password sessions should support the existing MCP operations, including commands and service management, subject to the configured Windows account's permissions. The maintainer accepted local resource access and authorized a temporary S4U task. Task Scheduler returned exit code 0, and the process ran under the same Windows user SID with the Batch group, without the Interactive group, in session 0. The temporary task was unregistered. The desktop user remained signed in during the probe. The result shows that Windows can supply the user identity to a non-interactive worker. App password generation, revocation and authentication are not implemented.
+
+## App password implementation
+
+Added the Windows Session menu entry, app password creation and revocation, client-only HTTP Basic authentication, and a named pipe connection to the configured S4U account. The setup script installs a startup task under that account with limited Windows privileges. It stores the app password verifier separately from the worker's pipe key. The Windows component fixture passed password issuance, hash storage, origin enforcement, revocation and Hello pipe owner binding. All 17 existing Windows tests passed. Installation, the permanent task and the offline service-control test require elevation on the Windows test host. The first upgrade attempt stopped at the Windows consent step and 0.1.6 continued running.
+
+The next approved elevated run installed MSI 0.1.7 and provisioned the desktop account's permanent S4U task. Windows confirmed Running, S4U, Limited, and the boot trigger. The installed Session menu asset returned HTTP 200, and the anonymous credential-management request returned 401. Registration of the disposable account's S4U task failed with access denied, and the test removed that account. The test was revised to grant the temporary account batch logon and Users membership. A second elevated launch was canceled at Windows consent. The live offline service-control and authenticated browser menu tests are pending.
+
+The maintainer reported the missing Session menu entry and requested a Cockpit version row in System information. PatternFly mounts the Session dropdown under the document body; the Windows menu observer now watches that root. A Node fixture verified inserting the entry when the dropdown is opened, avoiding duplicates and inserting it again when reopened. MSI and MSIX builds now include the selected Cockpit version in a static JSON resource. Overview displays it in the System information list independently of the native inventory query, with the existing query as a fallback for portable builds. All 17 Windows tests and JavaScript syntax checks passed.
+
+Rebuilt the local v0.1.3 candidate and verified MSI ProductVersion, the packaged version resource and SHA-256. The asset update to the installed 0.1.7 service was canceled at Windows consent. The service remains running, so these UI fixes await deployment on that host.
+
+The next elevated UI update succeeded. Verified installed hashes for the Session script, dashboard script and localization, as well as the HTTP version resource (0.1.7). The Cockpit service and persistent S4U task remained running during the update. The authenticated browser still needs a fresh reload for visual confirmation.

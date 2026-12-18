@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cockpit for Windows</title>
+</head>
+<body>
+  <p role="status" id="message"></p>
+  <script>
+    const turkish = navigator.language.toLowerCase().startsWith('tr');
+    const message = document.getElementById('message');
+    const ticket = location.hash.slice(1);
+    if (turkish) document.documentElement.lang = 'tr';
+    if (ticket) history.replaceState(null, '', '/');
+    message.textContent = turkish ? 'Cockpit açılıyor…' : 'Opening Cockpit…';
+
+    async function openCockpit() {
+      try {
+        if (!ticket) throw new Error();
+        const result = await fetch('/cockpit/hello', {
+          method: 'POST',
+          headers: { 'X-Cockpit-Hello': ticket },
+          credentials: 'same-origin',
+        });
+        if (!result.ok) throw new Error();
+        location.replace('/system');
+      } catch {
+        message.textContent = turkish
+          ? 'Cockpit’i Windows Başlat menüsünden tekrar açın.'
+          : 'Open Cockpit again from the Windows Start menu.';
+      }
+    }
+
+    openCockpit();
+  </script>
+</body>
+</html>
