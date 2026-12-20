@@ -423,15 +423,19 @@ var shellIndexHtml = File.ReadAllText(Path.Combine(app.Environment.WebRootPath!,
     // them relative to "/" instead and 404 every one of them; a <base> tag
     // fixes that without needing to rewrite each reference.
     .Replace("<head>", "<head>\n  <base href=\"/cockpit/shell/\">");
+var localShellHtml = shellIndexHtml.Replace("<head>", "<head>\n  <meta name=\"cockpit-local-account\" content=\"true\">");
 app.MapFallback(async context =>
 {
+    context.Response.Headers.CacheControl = "private, no-store";
     if (SessionFromCookie(context, sessions) is not { AppPassword: null })
     {
+        if (context.Request.Cookies.TryGetValue("cockpit", out var stale) && sessions.Get(stale) is null)
+            context.Response.Cookies.Delete("cockpit", new CookieOptions { Path = "/", Secure = true, HttpOnly = true });
         context.Response.Redirect("/");
         return;
     }
     context.Response.ContentType = "text/html";
-    await context.Response.WriteAsync(shellIndexHtml);
+    await context.Response.WriteAsync(serviceMode && LocalHello.IsLocalPage(context) ? localShellHtml : shellIndexHtml);
 });
 
 if (desktopHello is null)
@@ -550,10 +554,11 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
         return;
     }
 
+    void Logout() => sessions.Remove(context.Request.Cookies["cockpit"]!);
     if (session.Hello is { } hello)
     {
         if (LocalHello.IsLocal(context))
-            await hello.ForwardAsync(context);
+            await hello.ForwardAsync(context, logout: Logout);
         else
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;
@@ -561,9 +566,9 @@ static async Task HandleSocket(HttpContext context, SessionStore sessions, ILogg
 
     using var socket = await context.WebSockets.AcceptWebSocketAsync("cockpit1");
     using var cancel = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted,
-        desktopLifetime?.ApplicationStopping ?? CancellationToken.None);
+        desktopLifetime?.ApplicationStopping ?? CancellationToken.None, session.SignedOut.Token);
     await ServeSocket(socket, session, logger, cancel.Token,
-        desktopLifetime is null ? null : desktopLifetime.StopApplication);
+        desktopLifetime is null ? Logout : desktopLifetime.StopApplication);
 }
 
 static async Task ServeSocket(WebSocket socket, Session session, ILogger logger, CancellationToken token, Action? logout)
@@ -614,7 +619,8 @@ static async Task ServeSocket(WebSocket socket, Session session, ILogger logger,
             var command = message.TryGetProperty("command", out var c) ? c.GetString() : null;
             switch (command)
             {
-                case "logout" when logout is not null:
+                case "logout" when logout is not null &&
+                    (!message.TryGetProperty("disconnect", out var disconnect) || disconnect.ValueKind != JsonValueKind.False):
                     logout();
                     return;
                 case "ping":
@@ -1161,6 +1167,7 @@ sealed class ManagedSpawnedProcess(Process process) : ISpawnedProcess
 
 sealed class Session
 {
+    public CancellationTokenSource SignedOut { get; } = new();
     public required string User { get; init; }
     public required string? Domain { get; init; }
     public required string? Password { get; init; }
@@ -1209,6 +1216,12 @@ sealed class SessionStore(TimeSpan ttl)
             AppPassword = appPassword,
         };
         return token;
+    }
+
+    public void Remove(string token)
+    {
+        if (_sessions.TryRemove(token, out var session))
+            session.SignedOut.Cancel();
     }
 
     public Session? Get(string token)

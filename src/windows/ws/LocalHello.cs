@@ -131,7 +131,21 @@ internal sealed class LocalHello(string key, string? workerSid = null)
                     {
                         await pipe.WriteAsync(Proof(challenge, action, response: true), token);
                         using var socket = WebSocket.CreateFromStream(pipe, true, Protocol, KeepAlive);
-                        await handle(socket, session, lifetime.Token, workerSid is null ? lifetime.Cancel : null);
+                        var signedOut = false;
+                        try
+                        {
+                            await handle(socket, session, lifetime.Token, workerSid is null ? () => signedOut = true : null);
+                        }
+                        finally
+                        {
+                            if (signedOut)
+                            {
+                                // Let the gateway invalidate its cookie before Shell reloads.
+                                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                                try { await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "logout", timeout.Token); }
+                                finally { lifetime.Cancel(); }
+                            }
+                        }
                     }
                 }
                 catch (Exception e) when (e is IOException or OperationCanceledException or WebSocketException) { }
@@ -146,7 +160,8 @@ internal sealed class LocalHello(string key, string? workerSid = null)
         return pipe?.GetAccessControl().GetOwner(typeof(SecurityIdentifier))?.Value;
     }
 
-    public async Task ForwardAsync(HttpContext context, CancellationToken revoked = default, ILogger? logger = null)
+    public async Task ForwardAsync(HttpContext context, CancellationToken revoked = default, ILogger? logger = null,
+        Action? logout = null)
     {
         await using var pipe = await ConnectAsync(OpenSocket, context.RequestAborted, logger);
         if (pipe is null)
@@ -159,7 +174,7 @@ internal sealed class LocalHello(string key, string? workerSid = null)
         using var outer = await context.WebSockets.AcceptWebSocketAsync(Protocol);
         using var relay = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, revoked);
         var upstream = CopyAsync(outer, inner, relay.Token);
-        var downstream = CopyAsync(inner, outer, relay.Token);
+        var downstream = CopyAsync(inner, outer, relay.Token, logout);
         await Task.WhenAny(upstream, downstream);
         await relay.CancelAsync();
         await Task.WhenAll(upstream, downstream);
@@ -241,7 +256,7 @@ internal sealed class LocalHello(string key, string? workerSid = null)
         return HMACSHA256.HashData(_key, message);
     }
 
-    private static async Task CopyAsync(WebSocket source, WebSocket target, CancellationToken token)
+    private static async Task CopyAsync(WebSocket source, WebSocket target, CancellationToken token, Action? logout = null)
     {
         var buffer = new byte[16 * 1024];
         try
@@ -251,6 +266,8 @@ internal sealed class LocalHello(string key, string? workerSid = null)
                 var result = await source.ReceiveAsync(buffer.AsMemory(), token);
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
+                    if (source.CloseStatus == WebSocketCloseStatus.NormalClosure && source.CloseStatusDescription == "logout")
+                        logout?.Invoke();
                     await target.CloseOutputAsync(source.CloseStatus ?? WebSocketCloseStatus.NormalClosure, null, token);
                     return;
                 }

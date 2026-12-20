@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-if (window === window.top && location.origin === 'https://localhost:9090') {
+if (window === window.top && document.querySelector('meta[name="cockpit-local-account"]')) {
     const addLink = () => {
         const logout = document.getElementById('logout');
         const item = logout?.closest('li');

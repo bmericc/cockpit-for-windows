@@ -6,7 +6,8 @@ let callback, observed, inserted, logout;
 const body = {};
 const makeElement = tag => ({tag, attributes: {}, setAttribute(name,value){this.attributes[name]=value;},
  append(child){this.child=child;}});
-const document = {body, getElementById(id){return id === 'logout' ? logout : inserted?.child?.id === id ? inserted.child : undefined;}, createElement: makeElement};
+const document = {body, querySelector: selector => selector === 'meta[name="cockpit-local-account"]',
+ getElementById(id){return id === 'logout' ? logout : inserted?.child?.id === id ? inserted.child : undefined;}, createElement: makeElement};
 const window = {cockpit: {gettext: text => text}}; window.top=window;
 class MutationObserver {
   constructor(handler){callback=handler;}
