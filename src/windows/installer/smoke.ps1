@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 #Requires -Version 7.0
 #Requires -RunAsAdministrator
-param([Parameter(Mandatory)][string]$Msi)
+param(
+    [Parameter(Mandatory)][string]$Msi,
+    [ValidateSet('All', 'Clean', 'Upgrade')][string]$Phase = 'All'
+)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'This install/uninstall test is reserved for disposable GitHub-hosted runners.'
@@ -67,19 +70,30 @@ function Test-CockpitService([switch]$Lan) {
     }
 }
 $ruleName = 'Cockpit for Windows (local subnet)'
-Invoke-CockpitMsi i
-try {
-    $first = Test-CockpitService
-    if (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue) { throw 'LAN enabled by default' }
-    Restart-Service -Name Cockpit
-    if ($first -ne (Test-CockpitService)) { throw 'Certificate changed on restart' }
-    python tests/windows/check_https_redirect.py
-    if ($LASTEXITCODE) { throw 'HTTP redirect failed' }
-} finally {
-    Invoke-CockpitMsi x
-}
-if ((Get-Service Cockpit -ErrorAction SilentlyContinue) -or (Test-Path "$dir\Cockpit.Windows.Ws.exe")) {
-    throw 'Uninstall left the service or executable behind'
+$fingerprint = Join-Path $env:RUNNER_TEMP 'cockpit-clean-cert.txt'
+if ($Phase -ne 'Upgrade') {
+    Invoke-CockpitMsi i
+    try {
+        $first = Test-CockpitService
+        if (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue) { throw 'LAN enabled by default' }
+        Write-Host 'Restarting Cockpit'
+        Restart-Service -Name Cockpit
+        if ($first -ne (Test-CockpitService)) { throw 'Certificate changed on restart' }
+        python tests/windows/check_https_redirect.py
+        if ($LASTEXITCODE) { throw 'HTTP redirect failed' }
+    } finally {
+        Invoke-CockpitMsi x
+    }
+    if ((Get-Service Cockpit -ErrorAction SilentlyContinue) -or (Test-Path "$dir\Cockpit.Windows.Ws.exe")) {
+        throw 'Uninstall left the service or executable behind'
+    }
+    if ($Phase -eq 'Clean') {
+        Set-Content -LiteralPath $fingerprint -Value $first -Encoding ascii
+        return
+    }
+} else {
+    $first = (Get-Content -LiteralPath $fingerprint -Raw).Trim()
+    if (!$first) { throw 'Missing clean install certificate fingerprint' }
 }
 
 # The previous release is fetched only for this isolated upgrade check.

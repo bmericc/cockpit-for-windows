@@ -58,8 +58,13 @@ jobs:
         shell: pwsh
         run: ./src/windows/installer/build.ps1 -Tag $env:TAG
       - name: Install, restart and uninstall on the clean runner
+        timeout-minutes: 8
         shell: pwsh
-        run: ./src/windows/installer/smoke.ps1 -Msi (Get-Item artifacts/*.msi).FullName
+        run: ./src/windows/installer/smoke.ps1 -Msi (Get-Item artifacts/*.msi).FullName -Phase Clean
+      - name: Upgrade the published baseline and verify LAN access and removal
+        timeout-minutes: 10
+        shell: pwsh
+        run: ./src/windows/installer/smoke.ps1 -Msi (Get-Item artifacts/*.msi).FullName -Phase Upgrade
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
