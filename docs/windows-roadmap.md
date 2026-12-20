@@ -93,4 +93,4 @@ The [Microsoft Store MSIX submission](progress.md#2026-12-17--microsoft-store-ms
 
 ## Windows session follow-up · 2026-12-20
 
-Check that explicit logout returns to login and that refresh preserves the session. Verify the Session menu over the local IP with an administrator-provisioned application password worker.
+Check that explicit logout returns to login and that refresh preserves the session. Verify the Session-only application password link over the local IP and monitor S4U handshake warnings with the 3000 ms timeout.
