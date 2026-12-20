@@ -3,7 +3,7 @@
 #Requires -RunAsAdministrator
 param(
     [Parameter(Mandatory)][string]$Msi,
-    [ValidateSet('All', 'Clean', 'Upgrade')][string]$Phase = 'All'
+    [ValidateSet('All', 'Clean', 'Download', 'Upgrade')][string]$Phase = 'All'
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
@@ -98,11 +98,16 @@ if ($Phase -ne 'Upgrade') {
 
 # The previous release is fetched only for this isolated upgrade check.
 $old = Join-Path $env:RUNNER_TEMP 'Cockpit-0.1.0-win-x64.msi'
-Write-Host 'Downloading the published upgrade baseline'
-Invoke-WebRequest 'https://github.com/bmericc/cockpit-for-windows/releases/download/v0.1.0/Cockpit-0.1.0-win-x64.msi' -OutFile $old -TimeoutSec 90
+if ($Phase -ne 'Upgrade') {
+    Write-Host 'Downloading the published upgrade baseline'
+    curl.exe --fail --silent --show-error --location --max-time 90 --retry 2 --output $old `
+        'https://github.com/bmericc/cockpit-for-windows/releases/download/v0.1.0/Cockpit-0.1.0-win-x64.msi'
+    if ($LASTEXITCODE) { throw 'Baseline download failed' }
+}
 if ((Get-FileHash $old).Hash -ne 'cbea1ca4dde887b65f773133d996ad218ce9a04691331946e01a4b1a47368cc2') {
     throw 'Unexpected v0.1.0 installer checksum'
 }
+if ($Phase -eq 'Download') { return }
 Invoke-CockpitMsi i $old
 try {
     Test-CockpitService | Out-Null

@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   installer:
-    runs-on: windows-2025
+    runs-on: windows-2022
     timeout-minutes: 25
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
@@ -61,6 +61,9 @@ jobs:
         timeout-minutes: 8
         shell: pwsh
         run: ./src/windows/installer/smoke.ps1 -Msi (Get-Item artifacts/*.msi).FullName -Phase Clean
+      - name: Fetch and verify the published upgrade baseline
+        shell: pwsh
+        run: ./src/windows/installer/smoke.ps1 -Msi (Get-Item artifacts/*.msi).FullName -Phase Download
       - name: Upgrade the published baseline and verify LAN access and removal
         timeout-minutes: 10
         shell: pwsh
