@@ -32,6 +32,9 @@
         'Could not reach the gateway': 'Ağ geçidine ulaşılamadı',
         'Too many attempts. Wait and try again.': 'Çok fazla deneme yapıldı. Bekleyip tekrar deneyin.',
         'Wrong user name or password': 'Kullanıcı adı veya parola yanlış',
+        'Retry connection': 'Bağlantıyı tekrar dene',
+        'Signed in, but /cockpit/socket failed. Check the certificate and security software, then retry the connection.':
+            'Giriş başarılı ancak /cockpit/socket bağlantısı kurulamadı. Sertifikayı ve güvenlik yazılımını kontrol edip bağlantıyı tekrar deneyin.',
         'Sign in with Windows Hello': 'Windows Hello ile giriş',
         'Waiting for Windows Hello…': 'Windows Hello doğrulaması bekleniyor…',
         'Windows Hello sign-in did not complete. Try again or use your password.': 'Windows Hello girişi tamamlanmadı. Tekrar deneyin veya parolanızı kullanın.',

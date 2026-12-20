@@ -49,6 +49,8 @@ jobs:
           node-version: '24'
       - run: python -m unittest discover -s tests/windows -v
       - run: node tests/windows/check_dashboard_locale.js
+      - run: node tests/windows/check_hello_login.cjs
+      - run: node tests/windows/check_password_login.cjs
       - name: Build MSI from tag
         shell: pwsh
         run: ./src/windows/installer/build.ps1 -Tag $env:TAG

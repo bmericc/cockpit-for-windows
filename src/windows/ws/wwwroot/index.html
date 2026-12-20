@@ -39,10 +39,12 @@
         </div>
         <div class="pf-v6-c-alert__description">
           <p id="login-error-message"></p>
+          <button type="button" id="retry-socket" hidden>Retry connection</button>
         </div>
       </div>
 
       <div id="login" class="login-area">
+        <p id="socket-status" role="status" hidden></p>
         <form id="login-form" onsubmit="return false">
           <div id="user-group" class="form-group">
             <label for="login-user-input" class="control-label">User name</label>
@@ -137,7 +139,7 @@
           });
           if (response.ok) {
             stopHello();
-            location.replace('/system');
+            await openPanel();
             return;
           }
           if (response.status !== 409)
@@ -157,15 +159,64 @@
       errorGroup.hidden = false;
     }
 
-    form.addEventListener('submit', async () => {
+    const retrySocket = document.getElementById('retry-socket');
+    retrySocket.textContent = windowsText('Retry connection');
+    // Check the authenticated cockpit1 greeting before leaving the login page.
+    // A failed WebSocket upgrade does not mean the password was rejected.
+    function socketReady() {
+      return new Promise(resolve => {
+        let socket;
+        const timer = setTimeout(() => finish(false), 6000);
+        function finish(ok) {
+          clearTimeout(timer);
+          if (socket) {
+            socket.onmessage = socket.onerror = socket.onclose = null;
+            socket.close();
+          }
+          resolve(ok);
+        }
+        try {
+          socket = new WebSocket('wss://' + location.host + '/cockpit/socket', 'cockpit1');
+          socket.onclose = socket.onerror = () => finish(false);
+          socket.onmessage = ({data}) => {
+            try {
+              finish(data.startsWith('\n') && JSON.parse(data.slice(1)).command === 'init');
+            } catch { finish(false); }
+          };
+        } catch { finish(false); }
+      });
+    }
+
+    async function openPanel() {
+      const status = document.getElementById('socket-status');
+      status.textContent = windowsText('Connecting…');
+      status.hidden = false;
+      retrySocket.hidden = errorGroup.hidden = true;
+      form.hidden = helloLink.hidden = true;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (attempt) await new Promise(resolve => setTimeout(resolve, 750));
+        if (await socketReady()) {
+          location.replace('/system');
+          return;
+        }
+      }
+      status.hidden = true;
+      form.hidden = helloLink.hidden = false;
+      retrySocket.hidden = false;
+      showError(windowsText('Signed in, but /cockpit/socket failed. Check the certificate and security software, then retry the connection.'));
+    }
+    retrySocket.addEventListener('click', openPanel);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
       stopHello();
-      errorGroup.hidden = true;
+      retrySocket.hidden = errorGroup.hidden = true;
       const user = document.getElementById('login-user-input').value;
       const password = document.getElementById('login-password-input').value;
       let response;
       try {
         response = await fetch('/cockpit/login', {
-          headers: { Authorization: 'Basic ' + btoa(user + ':' + password) },
+          headers: { Authorization: 'Basic ' + btoa(String.fromCharCode(...new TextEncoder().encode(user + ':' + password))) },
+          cache: 'no-store',
           credentials: 'same-origin',
         });
       } catch (networkError) {
@@ -177,10 +228,12 @@
         return;
       }
       if (!response.ok) {
-        showError(windowsText('Wrong user name or password'));
+        showError(response.status === 401 ? windowsText('Wrong user name or password')
+          : windowsText('Could not reach the gateway') + ' (HTTP ' + response.status + ')');
         return;
       }
-      location.href = '/system';
+      document.getElementById('login-password-input').value = '';
+      await openPanel();
     });
   </script>
 </body>

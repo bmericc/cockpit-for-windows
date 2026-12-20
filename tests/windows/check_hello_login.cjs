@@ -53,7 +53,12 @@ async function check({resume = false} = {}) {
     crypto: require('node:crypto').webcrypto,
     AbortController,
     Uint8Array,
-    setTimeout: callback => setImmediate(callback),
+    clearTimeout,
+    setTimeout: (callback, ms) => ms === 6000 ? setTimeout(callback, ms) : setImmediate(callback),
+    WebSocket: class {
+      constructor() { queueMicrotask(() => this.onmessage({data: '\n{"command":"init"}'})); }
+      close() {}
+    },
     async fetch(endpoint, options) {
       requests.push({endpoint, key: options.headers['X-Cockpit-Hello']});
       const result = attempts.shift();

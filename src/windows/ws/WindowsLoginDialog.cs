@@ -53,20 +53,21 @@ internal static class WindowsLoginDialog
         window.AcceptButton = hello;
 
         bool verified = false;
-        bool supported = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
-        if (supported && IsDesktopUser())
+        if (IsDesktopUser())
         {
             hello.Click += async (_, _) =>
             {
                 hello.Enabled = password.Enabled = false;
                 try
                 {
-                    if (await UserConsentVerifier.CheckAvailabilityAsync() == UserConsentVerifierAvailability.Available &&
+                    var accepted = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)
+                        ? await UserConsentVerifier.CheckAvailabilityAsync() == UserConsentVerifierAvailability.Available &&
                         !window.IsDisposed &&
                         await UserConsentVerifierInterop.RequestVerificationForWindowAsync(window.Handle,
                             Label("Sign in to Cockpit as the current Windows user",
-                                "Cockpit’e açık Windows hesabınızla giriş yapın")) == UserConsentVerificationResult.Verified &&
-                        !window.IsDisposed)
+                                "Cockpit’e açık Windows hesabınızla giriş yapın")) == UserConsentVerificationResult.Verified
+                        : Windows10Hello.Verify(window.Handle);
+                    if (accepted && !window.IsDisposed && IsDesktopUser())
                     {
                         verified = true;
                         window.Close();
@@ -76,7 +77,8 @@ internal static class WindowsLoginDialog
                         status.Text = Label("Verification did not complete. Try again or use your Windows password.",
                             "Doğrulama tamamlanmadı. Tekrar deneyin veya Windows parolanızı kullanın.");
                 }
-                catch (COMException)
+                catch (Exception error) when (error is COMException or DllNotFoundException or
+                    EntryPointNotFoundException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
                 {
                     if (!window.IsDisposed)
                         status.Text = Label("Windows Hello is unavailable.", "Windows Hello kullanılamıyor.");
@@ -92,11 +94,8 @@ internal static class WindowsLoginDialog
         {
             hello.Enabled = false;
             window.AcceptButton = password;
-            status.Text = supported
-                ? Label("Open Cockpit from your Windows desktop without administrator elevation.",
-                    "Cockpit’i Windows masaüstünüzden yönetici olarak yükseltmeden açın.")
-                : Label("Cockpit requires Windows 11 for Windows Hello.",
-                    "Cockpit’te Windows Hello ile giriş için Windows 11 gerekir.");
+            status.Text = Label("Open Cockpit from your Windows desktop without administrator elevation.",
+                "Cockpit’i Windows masaüstünüzden yönetici olarak yükseltmeden açın.");
         }
 
         password.Click += (_, _) =>
