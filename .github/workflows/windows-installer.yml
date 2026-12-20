@@ -3,7 +3,7 @@ on:
   push:
     tags: ['v*']
     branches: [main]
-    paths: ['src/windows/installer/**', '.github/workflows/windows-installer.yml']
+    paths: ['src/windows/installer/**', 'docs/releases/v*.md', '.github/workflows/windows-installer.yml']
   release:
     types: [published]
   workflow_dispatch:
