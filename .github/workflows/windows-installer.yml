@@ -51,6 +51,9 @@ jobs:
       - run: node tests/windows/check_dashboard_locale.js
       - run: node tests/windows/check_hello_login.cjs
       - run: node tests/windows/check_password_login.cjs
+      - run: node tests/windows/check_session_menu.cjs
+      - run: node tests/windows/check_app_password_ui.cjs
+      - run: node tests/windows/check_app_password_locale.cjs
       - name: Build MSI from tag
         shell: pwsh
         run: ./src/windows/installer/build.ps1 -Tag $env:TAG
