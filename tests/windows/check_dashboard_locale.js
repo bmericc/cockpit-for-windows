@@ -37,9 +37,10 @@ const machines = { overlay: {
     remote: { label: 'Other host' },
 } };
 const menu = { index: {}, storage: {}, networking: {} };
+const tools = { terminal: {}, 'app-password': {} };
 let saved = JSON.stringify(machines);
 const frame = {
-    cockpit: { manifests: { system: { menu } }, sessionStorage: { prefixedKey: key => 'test:' + key } },
+    cockpit: { manifests: { system: { menu, tools } }, sessionStorage: { prefixedKey: key => 'test:' + key } },
     sessionStorage: {
         getItem: key => key === 'test:v2-machines.json' ? saved : null,
         setItem(key, value) { assert.equal(key, 'test:v2-machines.json'); saved = value; },
@@ -48,7 +49,7 @@ const frame = {
 frame.top = frame;
 const runShell = () => vm.runInNewContext(locale, { window: frame, document: { cookie: '' } });
 runShell();
-machines.overlay.localhost.manifests.system.menu = menu;
+machines.overlay.localhost.manifests.system = { menu, tools };
 assert.deepEqual(JSON.parse(saved), machines);
 frame.sessionStorage.getItem = () => { throw new Error('blocked'); };
 runShell();
