@@ -77,4 +77,4 @@ Run `node tests/windows/check_app_password_locale.cjs` to check the settings pag
 
 ### Windows 10 sign-in checks
 
-On Windows 10, test both first-time Windows Hello setup and a second sign-in using the same local account. Test cancellation and password fallback. Verify that an elevated launcher cannot start Hello. Run `node tests/windows/check_hello_login.cjs` and `node tests/windows/check_password_login.cjs` for simulated browser flows. Neither test verifies the Windows Security dialog or a live antivirus decision.
+On Windows 10, test both first-time Windows Hello setup and a second sign-in using the same local account. Test cancellation and password fallback. With LAN enabled, visit the local private IPv4 URL on the host and verify that Hello stays on that origin. From a second machine, verify password-only login and rejection of Hello redemption even with the target Origin header. Verify that an elevated launcher cannot start Hello. Run `node tests/windows/check_hello_login.cjs` and `node tests/windows/check_password_login.cjs` for simulated browser flows. Neither test verifies the Windows Security dialog or a live antivirus decision.
