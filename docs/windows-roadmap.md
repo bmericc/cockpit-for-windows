@@ -90,3 +90,7 @@ The first x64 MSI uses the release tag for versioning, the LocalService identity
 SignPath Foundation declined the free code-signing application and invited the project to reapply after gaining broader public recognition. Track adoption evidence for a future application. See the [application record](progress.md#2026-12-16--signpath-foundation-application).
 
 The [Microsoft Store MSIX submission](progress.md#2026-12-17--microsoft-store-msix-draft) is in certification with the tested x64 package, public privacy policy URL and `runFullTrust` and `packagedServices` justifications. Publishing is on hold for manual release after review.
+
+## Windows session follow-up · 2026-12-20
+
+Check that explicit logout returns to login and that refresh preserves the session. Verify the Session menu over the local IP with an administrator-provisioned application password worker.
