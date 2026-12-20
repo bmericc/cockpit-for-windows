@@ -48,7 +48,7 @@ Use the unsigned `.msix` and its SHA-256 file from `artifacts/`. Partner Center 
 
 ## Windows Hello sign-in
 
-On Windows 11, select **Sign in with Windows Hello** at `https://localhost:9090/`. Allow the browser to open Cockpit when prompted. You can also open **Cockpit for Windows** in the Start menu and choose Windows Hello or your Windows password. The Windows Security prompt handles the PIN. The installed launcher does not open a separate console window. Terminal inside Cockpit runs under the Windows account that opened the app. The service continues to offer password login over HTTPS for browser URLs and existing integrations.
+On Windows 10 build 19041+ or Windows 11, select **Sign in with Windows Hello** at `https://localhost:9090/`. Allow the browser to open Cockpit when prompted. You can also open **Cockpit for Windows** in the Start menu and choose Windows Hello or your Windows password. The Windows Security prompt handles the PIN. The installed launcher does not open a separate console window. Terminal inside Cockpit runs under the Windows account that opened the app. The service continues to offer password login over HTTPS for browser URLs and existing integrations.
 
 With the MSI installed, starting Hello from the browser opens the signed-in UI in the original tab at `https://localhost:9090/system`. The service serves the web UI and forwards the Cockpit WebSocket over a local named pipe to the verified desktop process.
 

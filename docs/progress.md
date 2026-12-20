@@ -269,3 +269,11 @@ Added S4U WebSocket handshake warnings with the failed stage, reason, elapsed ti
 ## 2026-12-20 — GitHub release v0.1.3
 
 The first tag build stopped before packaging because the dashboard fixture lacked the current tools manifest. Updated the fixture to verify both Terminal and Application password after refresh. Local dashboard, application password locale and Session menu checks passed. Moved the unpublished tag from 14798e34d to 6b63b827d. The [installer workflow](https://github.com/bmericc/cockpit-for-windows/actions/runs/50655848259) passed tests, MSI build, clean installation, service restart, removal and checksum verification. GitHub listed v0.1.3 as latest with the x64 MSI and matching SHA-256 file. Windows 10 remains unverified.
+
+## 2026-12-20 — Windows 10 local sign-in test
+
+Installed published v0.1.3 on Windows 10 Pro build 19045. The launcher explicitly required build 22000 for Hello. Windows recorded a failed password attempt followed by successful authentication. The maintainer reported a 499 block at /cockpit/socket. The security product event log contained no matching event. Local TLS validation also reported an untrusted root. No antivirus policy or trusted roots were changed.
+
+Local build 2bee507e1 adds Windows 10 platform WebAuthn and a browser connection check with one retry and a manual retry button. The Windows 10 native API reported version 2 and a user-verifying platform authenticator available. A temporary x64 fixture checked native struct sizes, presence and verification flags, RP hash and truncated input. All 17 Python tests and the Node login, dashboard, application password and Session checks passed. Browser simulations included UTF-8 credentials, failed upgrades and retry without credential replay.
+
+Upgraded via local 0.1.4 MSI after checking SHA-256. Installer returned 0, the installed gateway matched the published build payload by hash, automatic service and LAN setting were preserved, and localhost served the updated login page. A live authenticated Cockpit MCP command returned the expected user. Browser sign-in, first and repeat Windows Hello verification and a persistent security product block remain unverified. No GitHub release was created.

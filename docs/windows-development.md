@@ -59,7 +59,7 @@ Run `py -3 tests/windows/check_locale.py` against a trusted local Gateway. This 
 
 ## Windows Hello
 
-On Windows 11 with a PIN configured, select **Sign in with Windows Hello** at `https://localhost:9090/` and complete the Windows Security prompt. In the MSI browser flow, verify that the Shell opens at `https://localhost:9090/system`. To test the standalone flow, open **Cockpit for Windows** from Start or run a development gateway with `--windows-hello` in a regular desktop session. That flow opens the Shell at a temporary `cockpit-*.localhost` address. Open Terminal and run `whoami /user`. Compare the SID with the SID from a regular PowerShell window in the same Windows session. Sign out and confirm that the Hello session can no longer run commands. Cancel a new Hello prompt to verify the password option remains available.
+On Windows 10 build 19041+ and Windows 11 with a PIN configured, select **Sign in with Windows Hello** at `https://localhost:9090/` and complete the Windows Security prompt. In the MSI browser flow, verify that the Shell opens at `https://localhost:9090/system`. To test the standalone flow, open **Cockpit for Windows** from Start or run a development gateway with `--windows-hello` in a regular desktop session. That flow opens the Shell at a temporary `cockpit-*.localhost` address. Open Terminal and run `whoami /user`. Compare the SID with the SID from a regular PowerShell window in the same Windows session. Sign out and confirm that the Hello session can no longer run commands. Cancel a new Hello prompt to verify the password option remains available.
 
 For an MSI test, verify that clicking the browser link opens Windows Security without launching a separate Windows Terminal window. Check again after the Shell has loaded. The interactive test can run alongside a working Cockpit service. Leave the existing service and its certificate in place.
 
@@ -74,3 +74,7 @@ Run `node tests/windows/check_hello_login.cjs` to exercise browser-side retries 
 Run `node tests/windows/check_app_password_ui.cjs` to exercise the display-only credential values, copy action, and clearing of secrets when the Shell hides the settings page.
 
 Run `node tests/windows/check_app_password_locale.cjs` to check the settings page and Session entry in every supported Cockpit language, including right-to-left layout metadata. To diagnose client sign-in failures on a build with app-password logging, look for Cockpit warnings in the Windows Application log. Reasons are recorded without credentials or cookies.
+
+### Windows 10 sign-in checks
+
+On Windows 10, test both first-time Windows Hello setup and a second sign-in using the same local account. Test cancellation and password fallback. Verify that an elevated launcher cannot start Hello. Run `node tests/windows/check_hello_login.cjs` and `node tests/windows/check_password_login.cjs` for simulated browser flows. Neither test verifies the Windows Security dialog or a live antivirus decision.
