@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '../../src/windows/ws');
 const script = fs.readFileSync(path.join(root, 'wwwroot/index.html'), 'utf8')
   .match(/<script type="text\/javascript">([\s\S]*?)<\/script>/)[1];
 
-async function check({resume = false} = {}) {
+async function check({resume = false, hostname = 'localhost', local = true} = {}) {
   const events = {};
   const storage = new Map();
   const elements = new Map();
@@ -19,7 +19,7 @@ async function check({resume = false} = {}) {
   const element = id => {
     if (!elements.has(id)) {
       elements.set(id, {
-        dataset: {localHello: 'true'},
+        dataset: {localHello: String(local)}, hidden: true,
         addEventListener(name, handler) { events[id + ':' + name] = handler; },
       });
     }
@@ -35,8 +35,9 @@ async function check({resume = false} = {}) {
   let complete;
   const done = new Promise(resolve => { complete = resolve; });
   const location = {
-    origin: 'https://localhost:9090',
-    hostname: 'localhost',
+    origin: 'https://' + hostname + ':9090',
+    host: hostname + ':9090',
+    hostname,
     pathname: '/',
     replace(url) { navigations.push(url); complete(); },
   };
@@ -56,7 +57,10 @@ async function check({resume = false} = {}) {
     clearTimeout,
     setTimeout: (callback, ms) => ms === 6000 ? setTimeout(callback, ms) : setImmediate(callback),
     WebSocket: class {
-      constructor() { queueMicrotask(() => this.onmessage({data: '\n{"command":"init"}'})); }
+      constructor(url) {
+        assert.equal(url, 'wss://' + hostname + ':9090/cockpit/socket');
+        queueMicrotask(() => this.onmessage({data: '\n{"command":"init"}'}));
+      }
       close() {}
     },
     async fetch(endpoint, options) {
@@ -68,6 +72,12 @@ async function check({resume = false} = {}) {
     },
   };
   vm.runInNewContext(script, context);
+  assert.equal(element('windows-hello').hidden, !local);
+  if (!local) {
+    assert.equal(events['windows-hello-link:click'], undefined);
+    assert.equal(requests.length, 0);
+    return;
+  }
   if (!resume) {
     events['windows-hello-link:click']({preventDefault(){ throw new Error('External protocol activation was prevented'); }});
     assert.match(element('windows-hello-link').href, /^cockpit-windows-hello:[a-f0-9]{64}$/);
@@ -84,6 +94,9 @@ async function check({resume = false} = {}) {
 (async () => {
   await check();
   await check({resume: true});
+  await check({hostname: '192.168.1.20'});
+  await check({hostname: '192.168.1.20', resume: true});
+  await check({hostname: '192.168.1.20', local: false});
   const worker = fs.readFileSync(path.join(root, 'Program.cs'), 'utf8');
   assert.match(worker, /new LocalHello\(localHelloKey\)\.RunAsync\(SessionTtl, null/);
   console.log('Windows Hello polling recovers from interrupted requests and resumes in the original tab.');

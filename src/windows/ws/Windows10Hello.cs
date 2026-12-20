@@ -52,8 +52,11 @@ internal static unsafe class Windows10Hello
             {
                 var relyingParty = new Party { Version = 1, Id = rp, Name = name };
                 var user = new User { Version = 1, Length = 32, Id = userId, Name = account, Display = account };
-                var es256 = new Algorithm { Version = 1, Type = kind, Id = -7 };
-                var algorithms = new ListHeader { Count = 1, Entries = &es256 };
+                // Some Windows 10 platform authenticators only support RS256.
+                Algorithm* choices = stackalloc Algorithm[2];
+                choices[0] = new Algorithm { Version = 1, Type = kind, Id = -257 };
+                choices[1] = new Algorithm { Version = 1, Type = kind, Id = -7 };
+                var algorithms = new ListHeader { Count = 2, Entries = choices };
                 var options = new MakeOptions { Version = 1, Timeout = 90000, Attachment = Platform,
                     Verification = Required, Attestation = None };
                 var result = WebAuthNAuthenticatorMakeCredential(owner, &relyingParty, &user, &algorithms,

@@ -23,11 +23,26 @@ internal sealed class LocalHello(string key, string? workerSid = null)
     public bool MatchesKey(string value) => IsKey(value) &&
         CryptographicOperations.FixedTimeEquals(_key, Convert.FromHexString(value));
 
-    public static bool IsLocal(HttpContext context) =>
-        context.Request.IsHttps && string.Equals(context.Request.Host.Value, "localhost:9090", StringComparison.OrdinalIgnoreCase) &&
-        context.Connection.LocalIpAddress is { } local && IPAddress.IsLoopback(local) &&
-        context.Connection.RemoteIpAddress is { } remote && IPAddress.IsLoopback(remote) &&
-        context.Request.Headers.Origin.ToString().Equals("https://localhost:9090", StringComparison.OrdinalIgnoreCase);
+    // Use the actual TCP peer, never forwarded headers. Service LAN listeners
+    // are bound individually to configured private IPv4 interfaces.
+    public static bool IsLocalPage(HttpContext context)
+    {
+        if (!context.Request.IsHttps || context.Connection.LocalPort != 9090 ||
+            context.Connection.LocalIpAddress is not { } local ||
+            context.Connection.RemoteIpAddress is not { } remote)
+            return false;
+        if (local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
+        if (remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
+        if (!local.Equals(remote)) return false;
+        var host = context.Request.Host.Value;
+        if (IPAddress.IsLoopback(local) && string.Equals(host, "localhost:9090", StringComparison.OrdinalIgnoreCase))
+            return true;
+        return host == new HostString(local.ToString(), 9090).Value;
+    }
+
+    public static bool IsLocal(HttpContext context) => IsLocalPage(context) &&
+        context.Request.Headers.Origin.ToString().Equals("https://" + context.Request.Host.Value,
+            StringComparison.OrdinalIgnoreCase);
 
     public async Task RunAsync(TimeSpan sessionTtl, Action? openBrowser,
         Func<WebSocket, Session, CancellationToken, Action?, Task> handle)

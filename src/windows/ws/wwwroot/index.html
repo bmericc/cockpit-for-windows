@@ -81,17 +81,12 @@
     const helloProgress = document.getElementById('windows-hello-progress');
     const helloStorage = 'cockpit.windowsHello.pending';
     let helloAttempt;
-    if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+    if (helloLink.dataset.localHello === 'true' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
       helloLink.textContent = windowsText(helloLink.textContent);
       document.getElementById('windows-hello').hidden = false;
     }
     if (helloLink.dataset.localHello === 'true') {
-      helloLink.addEventListener('click', event => {
-        if (location.origin !== 'https://localhost:9090') {
-          event.preventDefault();
-          location.replace('https://localhost:9090/');
-          return;
-        }
+      helloLink.addEventListener('click', () => {
         const key = Array.from(crypto.getRandomValues(new Uint8Array(32)),
           byte => byte.toString(16).padStart(2, '0')).join('');
         helloLink.href = 'cockpit-windows-hello:' + key;

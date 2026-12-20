@@ -296,12 +296,19 @@ var windowsName = WebUtility.HtmlEncode(WindowsBrand.DisplayName());
 var loginHtml = File.ReadAllText(Path.Combine(app.Environment.WebRootPath!, "index.html"))
     .Replace("<title>Windows</title>", $"<title>{windowsName}</title>")
     .Replace("<span id=\"windows-name\">Windows</span>", $"<span id=\"windows-name\">{windowsName}</span>");
+var localLoginHtml = loginHtml.Replace("data-local-hello=\"false\"", "data-local-hello=\"true\"");
+IResult LoginPage(HttpContext context)
+{
+    context.Response.Headers.CacheControl = "private, no-store";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    var html = loginHtml;
 #if !COCKPIT_STORE_PACKAGE
-if (serviceMode)
-    loginHtml = loginHtml.Replace("data-local-hello=\"false\"", "data-local-hello=\"true\"");
+    if (serviceMode && LocalHello.IsLocalPage(context)) html = localLoginHtml;
 #endif
-app.MapGet("/", () => Results.Content(loginHtml, "text/html", Encoding.UTF8));
-app.MapGet("/index.html", () => Results.Content(loginHtml, "text/html", Encoding.UTF8));
+    return Results.Content(html, "text/html", Encoding.UTF8);
+}
+app.MapGet("/", LoginPage);
+app.MapGet("/index.html", LoginPage);
 
 if (desktopHello is null)
     app.MapGet("/cockpit/login", (HttpContext context) => HandleLogin(context, sessions, logins, appPasswords, app.Logger));
@@ -328,12 +335,7 @@ if (serviceMode)
         SessionStore.SetCookie(context, sessions.CreateForLocalHello(hello, sid));
         return Results.NoContent();
     });
-    app.MapGet("/hello", (HttpContext context) =>
-    {
-        context.Response.Headers.CacheControl = "no-store";
-        context.Response.Headers["X-Frame-Options"] = "DENY";
-        return Results.Content(loginHtml, "text/html", Encoding.UTF8);
-    });
+    app.MapGet("/hello", LoginPage);
 }
 #endif
 if (appPasswords is not null)
@@ -508,7 +510,8 @@ static Session? SessionFromCookie(HttpContext context, SessionStore sessions)
 {
     if (!context.Request.Cookies.TryGetValue("cockpit", out var token) || token is null)
         return null;
-    return sessions.Get(token);
+    var session = sessions.Get(token);
+    return session?.Hello is not null && !LocalHello.IsLocalPage(context) ? null : session;
 }
 
 static bool ValidOrigin(HttpContext context)
