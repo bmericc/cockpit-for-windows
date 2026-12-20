@@ -33,11 +33,13 @@ for (const [id, en, tr] of [['overview', 'Overview', 'Genel bakış'],
     }
 }
 const machines = { overlay: {
-    localhost: { manifests: { system: { menu: { index: {} }, tools: { terminal: {} } } } },
+    localhost: { manifests: { system: { menu: { index: {} }, tools: { terminal: {}, 'app-password': {} } } } },
     remote: { label: 'Other host' },
 } };
 const menu = { index: {}, storage: {}, networking: {} };
-const tools = { terminal: {}, 'app-password': {} };
+const { tools } = JSON.parse(read('cockpit/system/manifest.json'));
+assert.ok(tools.terminal);
+assert.ok(!tools['app-password']);
 let saved = JSON.stringify(machines);
 const frame = {
     cockpit: { manifests: { system: { menu, tools } }, sessionStorage: { prefixedKey: key => 'test:' + key } },

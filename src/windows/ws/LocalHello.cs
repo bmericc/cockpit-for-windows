@@ -12,7 +12,8 @@ internal sealed class LocalHello(string key, string? workerSid = null)
     private const string Protocol = "cockpit1";
     private const byte SignIn = 1;
     private const byte OpenSocket = 2;
-    private const int PipeHandshakeTimeoutMs = 750;
+    private const int S4uHandshakeTimeoutMs = 3000;
+    private const int HelloConnectTimeoutMs = 750;
     private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(30);
     private readonly byte[] _key = Convert.FromHexString(key);
     private readonly string _pipeName = "CockpitHello-" +
@@ -113,7 +114,7 @@ internal sealed class LocalHello(string key, string? workerSid = null)
                 try
                 {
                     using var handshake = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-                    handshake.CancelAfter(TimeSpan.FromSeconds(2));
+                    handshake.CancelAfter(workerSid is null ? 2000 : S4uHandshakeTimeoutMs);
                     var token = handshake.Token;
                     var challenge = RandomNumberGenerator.GetBytes(32);
                     await pipe.WriteAsync(challenge, token);
@@ -184,7 +185,8 @@ internal sealed class LocalHello(string key, string? workerSid = null)
     {
         var started = Stopwatch.GetTimestamp();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(PipeHandshakeTimeoutMs);
+        var timeoutMs = workerSid is null ? HelloConnectTimeoutMs : S4uHandshakeTimeoutMs;
+        timeout.CancelAfter(timeoutMs);
         var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous,
             TokenImpersonationLevel.Anonymous);
         var stage = "connect";
@@ -241,7 +243,7 @@ internal sealed class LocalHello(string key, string? workerSid = null)
                 await pipe.DisposeAsync();
                 logger?.LogWarning("Cockpit app password WebSocket rejected during the S4U handshake. " +
                     "Stage: {Stage}. Reason: {Reason}. Elapsed: {ElapsedMs} ms. Timeout: {TimeoutMs} ms. HRESULT: {HResult}.",
-                    stage, failure, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, PipeHandshakeTimeoutMs, hresult);
+                    stage, failure, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, timeoutMs, hresult);
             }
         }
         return null;
