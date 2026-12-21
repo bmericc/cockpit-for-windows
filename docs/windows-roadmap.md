@@ -91,6 +91,6 @@ SignPath Foundation declined the free code-signing application and invited the p
 
 The [Microsoft Store MSIX submission](progress.md#2026-12-17--microsoft-store-msix-draft) is in certification with the tested x64 package, public privacy policy URL and `runFullTrust` and `packagedServices` justifications. Publishing is on hold for manual release after review.
 
-## Windows session follow-up · 2026-12-20
+## Windows session follow-up · 2026-12-21
 
-Check that explicit logout returns to login and that refresh preserves the session. Verify the Session-only application password link over the local IP and monitor S4U handshake warnings with the 3000 ms timeout.
+[Public v0.1.4 checks on Windows 10 and 11](progress.md#2026-12-21--windows-10-and-11-release-verification) passed for installation, MCP identity and post-logout process cleanup. Next, verify in each browser that refresh preserves the session, application passwords appear only under Session on the local IP, and logout returns to login. Continue monitoring S4U handshake warnings with the 3000 ms timeout.

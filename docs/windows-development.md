@@ -78,3 +78,11 @@ Run `node tests/windows/check_app_password_locale.cjs` to check the settings pag
 ### Windows 10 sign-in checks
 
 On Windows 10, test both first-time Windows Hello setup and a second sign-in using the same local account. Test cancellation and password fallback. With LAN enabled, visit the local private IPv4 URL on the host and verify that Hello stays on that origin. From a second machine, verify password-only login and rejection of Hello redemption even with the target Origin header. Verify that an elevated launcher cannot start Hello. Run `node tests/windows/check_hello_login.cjs` and `node tests/windows/check_password_login.cjs` for simulated browser flows. Neither test verifies the Windows Security dialog or a live antivirus decision.
+
+### Live MCP and logout checks on both Windows versions
+
+Use the [v0.1.4 results](progress.md#2026-12-21--windows-10-and-11-release-verification) as a baseline. Record the installed revision, test window and time zone. Confirm the Application log source exists before interpreting a lack of warnings.
+
+1. Run five independent `whoami` calls per host through the gateway. Verify Cockpit transport, exit code 0 and the expected identity. Record only the counts.
+2. Compare the gateway results with Application events from `Cockpit.Windows.Ws` in the same window. Distinguish login rejection from an S4U failure during WebSocket upgrade.
+3. Sign out in the browser and check the redirect directly. Separately inspect Cockpit processes and established connections. Distinguish the desktop Hello worker from the automatic service and scheduled S4U worker, which should remain running. A listening port alone is not an active session.

@@ -303,3 +303,20 @@ The maintainer created an application password. At the reported 401 time the eve
 The last public release was v0.1.3. Local 0.1.4 through 0.1.7 test numbers did not advance the published sequence. All 17 Python tests and six Node fixtures passed locally. Earlier hosted attempts stalled during the MSI smoke checks. Separated clean installation from upgrade, staged the checksum-pinned v0.1.0 baseline with GitHub CLI before installation and used Windows Server 2022 for MSI verification.
 
 Both the [MSI candidate](https://github.com/bmericc/cockpit-for-windows/actions/runs/50698453761) and [MSIX smoke](https://github.com/bmericc/cockpit-for-windows/actions/runs/50698453732) passed on 108c0db2d before tagging. The [release workflow](https://github.com/bmericc/cockpit-for-windows/actions/runs/50698788346) repeated the MSI checks and published both assets. GitHub reported v0.1.4 as latest. The downloaded MSI ProductVersion was 0.1.4 and its SHA-256 matched the sidecar and GitHub digest (f019bed770e9b738494f1912dfda23b7550794e33938d31e65b6581d5d7b4184). No test machine or Store package was updated.
+
+## 2026-12-21 — Windows 10 and 11 release verification
+
+Both x64 Pro hosts installed the [public v0.1.4 MSI](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.4) from revision `108c0db2d`. Windows Installer returned 0 on both. The installed executable hashes matched each other, both product versions included the release revision, and both HTTPS version endpoints returned `0.1.4`. These were live host checks after publication, separate from the hosted installer tests.
+
+| Check | Windows 10 Pro | Windows 11 Pro |
+| --- | --- | --- |
+| Installation path | Removed the higher-numbered local 0.1.7 test build, then installed 0.1.4 | Upgraded the local 0.1.3 build in place |
+| Cockpit service and LAN | Automatic, running, LAN enabled | Automatic, running, LAN enabled |
+| Application password worker | S4U task running, existing verifier and pipe key timestamps unchanged | S4U task running, existing client credentials worked |
+| Live MCP identity calls | 5 of 5 passed | 5 of 5 passed |
+| Recorded HTTP 401 or S4U rejections through 07:32 | 0 | 0 |
+| Post-logout snapshot at 08:44 | 0 Hello processes, 0 established local Cockpit connections | 0 Hello processes, 0 established local Cockpit connections |
+
+Times are local (UTC+03:00). Each MCP call ran `whoami` through Cockpit, returned the expected account and exited with code 0. The Windows Application logs were checked from service startup on Windows 10 and from 07:28 on Windows 11 through the end of the test. Both hosts had the `Cockpit.Windows.Ws` event source. The earlier intermittent 401 did not recur in this sample. Its cause remains unconfirmed.
+
+After the maintainer reported signing out, only the service and the scheduled S4U worker remained on each host. The two older Windows 10 Hello processes were also gone. This snapshot establishes the final process and connection state. It cannot establish the precise exit time or confirm the browser redirect. Earlier live PIN checks used development builds. Repeat interactive sign-in, refresh, Session menu placement and logout on the public MSI to verify the browser flow.

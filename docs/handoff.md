@@ -2,17 +2,27 @@
 
 **Microsoft Store** — Submission 1 is in certification for x64 package `1.0.0.0` with Cockpit `0.1.2`. The [isolated service test](https://github.com/bmericc/cockpit-for-windows/actions/runs/49999178186) at `5448ba534` passed. The `runFullTrust` and `packagedServices` justifications and the [public privacy policy URL](https://github.com/bmericc/cockpit-for-windows/blob/main/docs/privacy.md) are on file. Next, check the [Partner Center status](https://partner.microsoft.com/en-us/dashboard/products/9PJCMG62K809/overview) for the certification decision. Publishing is on hold until the owner selects Publish now. See the [Store submission record](progress.md#2026-12-17--microsoft-store-msix-draft).
 
+## Current Windows installations
+
+Both Windows 10 Pro and Windows 11 Pro now run the public v0.1.4 MSI (`108c0db2d`). The service and S4U task are running on each host. All ten live MCP checks passed. Neither host showed a remaining Hello process or established local connection after sign-out. See [release verification](progress.md#2026-12-21--windows-10-and-11-release-verification) for the installation paths and log windows.
+
+**Next check** — On each host, sign in with Hello, refresh the page, confirm **Session → Application password** appears only in the Session menu, then sign out and verify the return to login. If a 401 recurs, correlate the gateway time with `Cockpit.Windows.Ws` Application events. The previous cause is still unknown.
+
+## Earlier Windows test builds and release history
+
 **Windows 10 local test** — Unpublished MSI 0.1.7 at 59bb8d5b6 is installed. The Application event source is registered and tested. S4U now allows 3000 ms and three live MCP calls passed. The original 401 cause is unconfirmed. Check the local Session-only application password link and logout in the browser. Correlate any new 401 with Cockpit.Windows.Ws warnings.
 
 **Windows 11 Hello history** — Local MSI 0.1.6 from `codex/windows-hello` at base `f053b73a2` opens the signed-in Shell at `https://localhost:9090/system`. The maintainer completed a live PIN sign-in and opened Terminal. The in-app PowerShell, Hello worker and desktop shell had the same Windows owner SID, and the worker did not start a console host. The automatic service is running as LocalService. The fixture verified logout. The next manual check is browser cancellation and password fallback. See [Windows Hello testing](windows-development.md#windows-hello).
 
-**GitHub release** — [v0.1.4](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.4) published at 108c0db2d. The downloaded MSI reports 0.1.4 and matches the published SHA-256. The Windows 10 test host still runs the numerically higher local 0.1.7 build. Next, verify a public 0.1.3 to 0.1.4 upgrade on a separate test host. The hosted upgrade baseline remains 0.1.0.
+**GitHub release** — [v0.1.4](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.4) published at 108c0db2d. The downloaded MSI reports 0.1.4 and matches the published SHA-256. At publication the Windows 10 test host still ran local 0.1.7. A direct upgrade from the public 0.1.3 MSI remains unverified. The hosted upgrade baseline remains 0.1.0.
 
 **App passwords** — `codex/windows-hello` adds the Session page and S4U worker for cockpit-ws/MCP clients. The Windows component fixture verified password issuance, revocation and the Hello pipe owner's SID. Local MSI 0.1.7 is installed, and the approved persistent S4U startup task is running at limited run level. The disposable account's task registration returned access denied; the revised offline test explicitly grants its batch logon right and adds it to Users. The second elevated test launch was canceled at Windows consent. Run `tests/windows/check_app_password_offline.ps1` elevated on the test host, then verify the Session menu from an authenticated browser.
 
 **UI follow-up** — The installed MSI 0.1.3 now contains revision `b08574459`, including the integrated application password settings page, text-only credential values with copy buttons, and original-tab Hello flow. The installed executable hash matches the build, the HTTPS version resource reports 0.1.3, the service and S4U task are running, and the new menu manifest and web assets are present. The next live test is PIN completion in the original tab and the authenticated settings page.
 
 **MCP diagnostics** — The test PC runs a local 0.1.3 build from `9f8e57482` plus S4U handshake diagnostics. The refreshed MSI preserved app-password configuration and restored the running S4U task. Four live MCP `whoami` calls passed after installation. If the WebSocket returns 401 again, match the Gateway timestamp to the `Cockpit.Windows.Ws` Application event and check its stage, reason, timing, and HRESULT. The event source is registered on this test PC. MSI provisioning does not yet register it.
+
+## CI and distribution
 
 **MSIX CI** — Pushes to `main` run the MSIX service smoke test. The [first main run](https://github.com/bmericc/cockpit-for-windows/actions/runs/50240940980) passed at `d47f5a08b`.
 
