@@ -5,14 +5,14 @@
            Version="$(var.Version)" UpgradeCode="68C33857-22B6-4397-AB13-A540CD3E8D4E"
            Scope="perMachine" InstallerVersion="500">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Cockpit is installed."
-                  Schedule="afterInstallInitialize" />
+                  AllowSameVersionUpgrades="$(var.SameVersion)" Schedule="afterInstallInitialize" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
     <Property Id="COCKPITLAN" Secure="yes" />
     <Property Id="DefaultUIFont" Value="CockpitFont" />
     <UI>
       <TextStyle Id="CockpitFont" FaceName="Segoe UI" Size="9" />
       <TextStyle Id="CockpitTitle" FaceName="Segoe UI" Size="13" Bold="yes" />
-      <Dialog Id="NetworkOptions" Title="Cockpit for Windows [ProductVersion]" Width="360" Height="186">
+      <Dialog Id="NetworkOptions" Title="Cockpit for Windows $(var.Label)" Width="360" Height="186">
         <Control Id="Title" Type="Text" X="16" Y="12" Width="328" Height="24" Text="{\CockpitTitle}Network access" />
         <Control Id="Info" Type="Text" X="16" Y="42" Width="328" Height="28"
                  Text="Cockpit starts automatically as a Windows service. By default only this computer can connect at https://localhost:9090/." />

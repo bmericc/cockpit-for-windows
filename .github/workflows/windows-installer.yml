@@ -31,13 +31,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Select candidate for an unpublished branch test
-        if: github.event_name == 'push' && github.ref_type == 'branch'
-        shell: pwsh
-        run: |
-          $candidate = Get-ChildItem docs/releases/v*.md | Sort-Object { [version]$_.BaseName.Substring(1) } | Select-Object -Last 1
-          "TAG=$($candidate.BaseName)" >> $env:GITHUB_ENV
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: src/windows/installer/global.json
@@ -54,9 +49,21 @@ jobs:
       - run: node tests/windows/check_session_menu.cjs
       - run: node tests/windows/check_app_password_ui.cjs
       - run: node tests/windows/check_app_password_locale.cjs
-      - name: Build MSI from tag
+      - name: Build development or tagged MSI
         shell: pwsh
-        run: ./src/windows/installer/build.ps1 -Tag $env:TAG
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'branch') {
+            ./src/windows/installer/build.ps1
+            $base = (git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' HEAD).Substring(1)
+            $msi = Get-Item artifacts/*.msi
+            if ($msi.Name -notlike "Cockpit-$base-dev.*.g*-win-x64.msi") { throw 'Missing development label' }
+            $db = (New-Object -ComObject WindowsInstaller.Installer).OpenDatabase($msi.FullName, 0)
+            $view = $db.OpenView("SELECT Value FROM Property WHERE Property='ProductVersion'")
+            $view.Execute()
+            if ($view.Fetch().StringData(1) -ne $base) { throw 'Development build advanced MSI version' }
+          } else {
+            ./src/windows/installer/build.ps1 -Tag $env:TAG
+          }
       - name: Fetch the published upgrade baseline
         timeout-minutes: 4
         shell: pwsh

@@ -96,3 +96,5 @@ The [Microsoft Store MSIX submission](progress.md#2026-12-17--microsoft-store-ms
 [Public v0.1.4 checks on Windows 10 and 11](progress.md#2026-12-21--windows-10-and-11-release-verification) passed for installation, MCP identity and post-logout process cleanup. Next, verify in each browser that refresh preserves the session, application passwords appear only under Session on the local IP, and logout returns to login. Continue monitoring S4U handshake warnings with the 3000 ms timeout.
 
 Verify first-use S4U setup from the local MSI Hello session, including canceled elevation and retry on Windows 11.
+
+Keep development MSI builds on the last release baseline. Verify repeated development installs and the next official patch upgrade on a disposable runner.

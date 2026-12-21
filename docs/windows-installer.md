@@ -28,11 +28,15 @@ The version comes from an existing Git tag matching `vMAJOR.MINOR.PATCH` (MSI li
 * Publishing a GitHub Release builds the associated tag and attaches the tested files. This requires a release that permits attachments after publication. Existing assets are not overwritten.
 * Manual dispatch accepts an existing tag. The selected tag is checked out before building.
 
-For a local build at the tagged revision, use PowerShell 7 on Windows with the SDK in [global.json](../src/windows/installer/global.json). From the repository root run:
+Use PowerShell 7 on Windows with the SDK in [global.json](../src/windows/installer/global.json). For local tests and branch builds, fetch the release tags and history and run:
 
 ```powershell
 ./src/windows/installer/build.ps1
 ```
+
+Development builds use the nearest release tag as the numeric MSI baseline. The filename, installer dialog and dashboard add `-dev.<UTC timestamp>.g<commit>`. Only development installers permit same-version upgrades. For example, any number of 0.1.5 development builds can be followed by the official 0.1.6 installer. Switching back to the same baseline release may require removing the development build first.
+
+For an official build, check out the published tag and pass it explicitly, for example `./src/windows/installer/build.ps1 -Tag v0.1.5`. The script checks that the tag points to HEAD. Never allocate a patch tag for a test build.
 
 The script uses an isolated publish directory and a dedicated locked dependency graph for the single-file runtime. It restores WiX 5.0.2 into the build directory. Outputs are in `artifacts/`. The [smoke test](../src/windows/installer/smoke.ps1) runs only on disposable GitHub-hosted runners. It checks installation, service identity, HTTPS login form, certificate reuse across restart, redirects and removal. It does not submit credentials.
 

@@ -328,3 +328,7 @@ Working tree after ca54bf219 enables first-use MSI setup from the verified Hello
 ## 2026-12-21 · v0.1.8 published
 
 [Installer run](https://github.com/bmericc/cockpit-for-windows/actions/runs/50842772419) passed at 9a5c1e78f, including clean and upgrade smoke checks. The [public MSI](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.8) reports ProductVersion 0.1.8 and matches the published SHA-256 (99cbaf6be312c1221cdcf1b47a946a1b0352c9e300d8c032c1dd2cf846815d6d). Live Hello setup remains unverified.
+
+## 2026-12-21 · Independent development MSI labels
+
+Based on 12f988dc6, a local development build produced 0.1.5-dev.20261221173340.g12f988dc6 in the dashboard resource and filename. The MSI database reported ProductVersion 0.1.5 and Upgrade attributes 513 for WIX_UPGRADE_DETECTED, including equal versions. An untagged v0.1.6 build request was rejected. No local install. Branch builds test the label and baseline without publishing assets.
