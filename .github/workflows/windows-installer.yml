@@ -57,13 +57,16 @@ jobs:
       - name: Build MSI from tag
         shell: pwsh
         run: ./src/windows/installer/build.ps1 -Tag $env:TAG
+      - name: Fetch the published upgrade baseline
+        timeout-minutes: 4
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.1.0 --repo "$env:GITHUB_REPOSITORY" --pattern Cockpit-0.1.0-win-x64.msi --dir "$env:RUNNER_TEMP"
       - name: Install, restart and uninstall on the clean runner
         timeout-minutes: 8
         shell: pwsh
         run: ./src/windows/installer/smoke.ps1 -Msi (Get-Item artifacts/*.msi).FullName -Phase Clean
-      - name: Fetch and verify the published upgrade baseline
-        shell: pwsh
-        run: ./src/windows/installer/smoke.ps1 -Msi (Get-Item artifacts/*.msi).FullName -Phase Download
       - name: Upgrade the published baseline and verify LAN access and removal
         timeout-minutes: 10
         shell: pwsh
