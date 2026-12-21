@@ -336,3 +336,7 @@ Based on 12f988dc6, a local development build produced 0.1.5-dev.20261221173340.
 ## 2026-12-21 · Public sequence restored to v0.1.5
 
 [Release checks](https://github.com/bmericc/cockpit-for-windows/actions/runs/50859006503) passed at 12f988dc6. The downloaded MSI reports 0.1.5 and matches SHA-256 7989a70cd34c521d06090ebc41078379ac16190ee2a86ff9a364c3ac5e728a4c. After verification, the superseded v0.1.8 release and tag were removed. GitHub reports v0.1.5 as latest. Existing v0.1.8 installations still have a higher numeric version.
+
+## 2026-12-21 · Hosted development upgrade recovery
+
+The first attempt at 15fe41a4e stopped reporting during the combined upgrade step. GitHub reported the job timeout and the job log was unavailable. The [unchanged retry](https://github.com/bmericc/cockpit-for-windows/actions/runs/50859689857/attempts/2) passed, so the original blocking call remains unknown. The [split phases](https://github.com/bmericc/cockpit-for-windows/actions/runs/50888983632) and [final run at a127a7210](https://github.com/bmericc/cockpit-for-windows/actions/runs/50889555926) passed. The latter logged v0.1.0 installation, development upgrade with LAN enabled, LAN service and firewall checks and removal. Development upload was skipped. No local service changes or authenticated browser checks.

@@ -8,6 +8,10 @@ The downloaded MSI passed SHA-256 and version checks. On a clean Windows 11 v0.1
 
 The superseded v0.1.8 release and tag were removed. Use build.ps1 without arguments for local tests. Development builds stay private and keep the baseline MSI version. See [build instructions](windows-installer.md#build-and-distribute).
 
+## Hosted upgrade checks
+
+The original development installer run timed out without a step log. Its unchanged rerun and [split phase check](https://github.com/bmericc/cockpit-for-windows/actions/runs/50888983632) passed. See [development checks](windows-development.md) for timeouts. The next distinct case is a same-version development install over an existing development build.
+
 ## Current Windows installations
 
 Both Windows 10 Pro and Windows 11 Pro now run the public v0.1.4 MSI (`108c0db2d`). The service and S4U task are running on each host. All ten live MCP checks passed. Neither host showed a remaining Hello process or established local connection after sign-out. See [release verification](progress.md#2026-12-21--windows-10-and-11-release-verification) for the installation paths and log windows.
