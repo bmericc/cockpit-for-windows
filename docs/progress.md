@@ -324,3 +324,7 @@ After the maintainer reported signing out, only the service and the scheduled S4
 ## 2026-12-21 · First application password from Hello
 
 Working tree after ca54bf219 enables first-use MSI setup from the verified Hello desktop. The gateway still checks the configured SID before issuance. The gateway build, simulated UI cancellation and retry, locale and Hello polling checks passed. PowerShell parsing and argument quoting were checked without elevation. No live task, service, authenticated browser or remote host changes.
+
+## 2026-12-21 · v0.1.8 published
+
+[Installer run](https://github.com/bmericc/cockpit-for-windows/actions/runs/50842772419) passed at 9a5c1e78f, including clean and upgrade smoke checks. The [public MSI](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.8) reports ProductVersion 0.1.8 and matches the published SHA-256 (99cbaf6be312c1221cdcf1b47a946a1b0352c9e300d8c032c1dd2cf846815d6d). Live Hello setup remains unverified.
