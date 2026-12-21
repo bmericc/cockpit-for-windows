@@ -26,6 +26,7 @@
         "Sign in to Cockpit on localhost to manage application passwords.",
         "Loading…",
         "Could not reach the gateway",
+        "Creating your first application password requires administrator approval to set up background access.",
     ];
     const catalogs = {
         "ar": [
@@ -52,6 +53,7 @@
             "سجّل الدخول إلى Cockpit عبر localhost لإدارة كلمات مرور التطبيقات.",
             "جارٍ التحميل…",
             "تعذر الوصول إلى البوابة",
+            "يتطلب إعداد الوصول في الخلفية لأول كلمة مرور للتطبيق موافقة المسؤول.",
         ],
         "ca": [
             "Contrasenya d’aplicació",
@@ -77,6 +79,7 @@
             "Inicia la sessió a Cockpit a localhost per gestionar les contrasenyes d’aplicació.",
             "S’està carregant…",
             "No s’ha pogut accedir a la passarel·la",
+            "La primera contrasenya d’aplicació requereix permís d’administrador per configurar l’accés en segon pla.",
         ],
         "cs": [
             "Heslo aplikace",
@@ -102,6 +105,7 @@
             "Přihlaste se do Cockpitu na localhostu a spravujte hesla aplikací.",
             "Načítání…",
             "Bránu se nepodařilo kontaktovat",
+            "První heslo aplikace vyžaduje schválení správce pro nastavení přístupu na pozadí.",
         ],
         "de": [
             "Anwendungspasswort",
@@ -127,6 +131,7 @@
             "Melden Sie sich über localhost bei Cockpit an, um Anwendungspasswörter zu verwalten.",
             "Wird geladen…",
             "Gateway nicht erreichbar",
+            "Beim ersten Anwendungspasswort muss ein Administrator die Einrichtung des Hintergrundzugriffs genehmigen.",
         ],
         "es": [
             "Contraseña de aplicación",
@@ -152,6 +157,7 @@
             "Inicia sesión en Cockpit en localhost para gestionar las contraseñas de aplicación.",
             "Cargando…",
             "No se pudo acceder a la puerta de enlace",
+            "La primera contraseña de aplicación requiere aprobación del administrador para configurar el acceso en segundo plano.",
         ],
         "fi": [
             "Sovellussalasana",
@@ -177,6 +183,7 @@
             "Hallinnoi sovellussalasanoja kirjautumalla Cockpitiin localhost-osoitteessa.",
             "Ladataan…",
             "Yhdyskäytävää ei tavoitettu",
+            "Ensimmäinen sovellussalasana vaatii järjestelmänvalvojan hyväksynnän taustakäytön määrittämiseen.",
         ],
         "fr": [
             "Mot de passe d’application",
@@ -202,6 +209,7 @@
             "Connectez-vous à Cockpit sur localhost pour gérer les mots de passe d’application.",
             "Chargement…",
             "Impossible de joindre la passerelle",
+            "Le premier mot de passe d’application nécessite l’accord d’un administrateur pour configurer l’accès en arrière-plan.",
         ],
         "he": [
             "סיסמת יישום",
@@ -227,6 +235,7 @@
             "יש להיכנס ל־Cockpit דרך localhost כדי לנהל סיסמאות יישום.",
             "בטעינה…",
             "לא ניתן להגיע לשער",
+            "הגדרת גישה ברקע עבור סיסמת היישום הראשונה דורשת אישור מנהל.",
         ],
         "id": [
             "Kata sandi aplikasi",
@@ -252,6 +261,7 @@
             "Masuk ke Cockpit di localhost untuk mengelola kata sandi aplikasi.",
             "Memuat…",
             "Tidak dapat terhubung ke gateway",
+            "Kata sandi aplikasi pertama memerlukan persetujuan administrator untuk menyiapkan akses latar belakang.",
         ],
         "it": [
             "Password per l’applicazione",
@@ -277,6 +287,7 @@
             "Accedi a Cockpit su localhost per gestire le password per le applicazioni.",
             "Caricamento…",
             "Impossibile raggiungere il gateway",
+            "La prima password applicativa richiede l’approvazione di un amministratore per configurare l’accesso in background.",
         ],
         "ja": [
             "アプリパスワード",
@@ -302,6 +313,7 @@
             "アプリパスワードを管理するには、localhost で Cockpit にログインしてください。",
             "読み込み中…",
             "ゲートウェイに接続できませんでした",
+            "初回のアプリケーションパスワード作成時には、バックグラウンドアクセスの設定に管理者の承認が必要です。",
         ],
         "ka": [
             "აპლიკაციის პაროლი",
@@ -327,6 +339,7 @@
             "აპლიკაციის პაროლების სამართავად შედით Cockpit-ში localhost-ის მისამართზე.",
             "იტვირთება…",
             "შლუზთან დაკავშირება ვერ მოხერხდა",
+            "პირველი აპლიკაციის პაროლის შექმნისას ფონური წვდომის დასაყენებლად საჭიროა ადმინისტრატორის თანხმობა.",
         ],
         "ko": [
             "앱 비밀번호",
@@ -352,6 +365,7 @@
             "앱 비밀번호를 관리하려면 localhost에서 Cockpit에 로그인하세요.",
             "불러오는 중…",
             "게이트웨이에 연결할 수 없습니다",
+            "첫 앱 암호를 만들 때 백그라운드 액세스를 설정하려면 관리자 승인이 필요합니다.",
         ],
         "lo": [
             "ລະຫັດຜ່ານແອັບ",
@@ -377,6 +391,7 @@
             "ເຂົ້າສູ່ Cockpit ທີ່ localhost ເພື່ອຈັດການລະຫັດຜ່ານແອັບ.",
             "ກຳລັງໂຫຼດ…",
             "ບໍ່ສາມາດເຂົ້າເຖິງເກດເວໄດ້",
+            "ການສ້າງລະຫັດຜ່ານແອັບຄັ້ງທຳອິດຕ້ອງໄດ້ຮັບອະນຸມັດຈາກຜູ້ດູແລເພື່ອຕັ້ງຄ່າການເຂົ້າເຖິງໃນເບື້ອງຫຼັງ.",
         ],
         "lv": [
             "Lietotnes parole",
@@ -402,6 +417,7 @@
             "Pierakstieties Cockpit adresē localhost, lai pārvaldītu lietotņu paroles.",
             "Ielādē…",
             "Neizdevās sasniegt vārteju",
+            "Pirmajai lietotnes parolei vajadzīgs administratora apstiprinājums, lai iestatītu piekļuvi fonā.",
         ],
         "nl": [
             "App-wachtwoord",
@@ -427,6 +443,7 @@
             "Meld je bij Cockpit op localhost aan om app-wachtwoorden te beheren.",
             "Laden…",
             "De gateway is niet bereikbaar",
+            "Voor het eerste toepassingswachtwoord moet een beheerder toegang op de achtergrond goedkeuren.",
         ],
         "pl": [
             "Hasło aplikacji",
@@ -452,6 +469,7 @@
             "Zaloguj się do Cockpit na localhost, aby zarządzać hasłami aplikacji.",
             "Wczytywanie…",
             "Nie można połączyć się z bramą",
+            "Pierwsze hasło aplikacji wymaga zgody administratora na skonfigurowanie dostępu w tle.",
         ],
         "pt-br": [
             "Senha de aplicativo",
@@ -477,6 +495,7 @@
             "Entre no Cockpit em localhost para gerenciar as senhas de aplicativo.",
             "Carregando…",
             "Não foi possível acessar o gateway",
+            "A primeira senha de aplicativo exige aprovação do administrador para configurar o acesso em segundo plano.",
         ],
         "ro": [
             "Parolă de aplicație",
@@ -502,6 +521,7 @@
             "Autentifică-te în Cockpit pe localhost pentru a gestiona parolele de aplicație.",
             "Se încarcă…",
             "Gateway-ul nu a putut fi contactat",
+            "Prima parolă de aplicație necesită aprobarea administratorului pentru configurarea accesului în fundal.",
         ],
         "ru": [
             "Пароль приложения",
@@ -527,6 +547,7 @@
             "Войдите в Cockpit через localhost для управления паролями приложений.",
             "Загрузка…",
             "Не удалось подключиться к шлюзу",
+            "При создании первого пароля приложения администратор должен разрешить настройку фонового доступа.",
         ],
         "sk": [
             "Heslo aplikácie",
@@ -552,6 +573,7 @@
             "Prihláste sa do Cockpitu na localhoste a spravujte heslá aplikácií.",
             "Načítava sa…",
             "Bránu sa nepodarilo kontaktovať",
+            "Prvé heslo aplikácie vyžaduje súhlas správcu na nastavenie prístupu na pozadí.",
         ],
         "sv": [
             "Applösenord",
@@ -577,6 +599,7 @@
             "Logga in på Cockpit via localhost för att hantera applösenord.",
             "Läser in…",
             "Det gick inte att nå gatewayen",
+            "Det första programlösenordet kräver administratörens godkännande för att konfigurera bakgrundsåtkomst.",
         ],
         "tr": [
             "Uygulama parolası",
@@ -602,6 +625,7 @@
             "Uygulama parolalarını yönetmek için localhost üzerinden Cockpit’e giriş yapın.",
             "Yükleniyor…",
             "Ağ geçidine ulaşılamadı",
+            "İlk uygulama parolanızı oluştururken arka planda erişimi ayarlamak için Windows yönetici onayı isteyecek.",
         ],
         "uk": [
             "Пароль застосунку",
@@ -627,6 +651,7 @@
             "Увійдіть до Cockpit через localhost, щоб керувати паролями застосунків.",
             "Завантаження…",
             "Не вдалося з’єднатися зі шлюзом",
+            "Під час створення першого пароля застосунку адміністратор має схвалити налаштування фонового доступу.",
         ],
         "zh-cn": [
             "应用密码",
@@ -652,6 +677,7 @@
             "请在 localhost 登录 Cockpit 以管理应用密码。",
             "正在加载…",
             "无法连接到网关",
+            "首次创建应用密码时，需要管理员批准才能设置后台访问。",
         ],
         "zh-tw": [
             "應用程式密碼",
@@ -677,6 +703,7 @@
             "請在 localhost 登入 Cockpit 以管理應用程式密碼。",
             "載入中…",
             "無法連線至閘道",
+            "首次建立應用程式密碼時，需要系統管理員核准才能設定背景存取。",
         ],
     };
 

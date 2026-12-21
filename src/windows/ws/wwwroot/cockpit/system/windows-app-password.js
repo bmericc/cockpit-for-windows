@@ -11,6 +11,20 @@ const copyStatus = document.getElementById('copy-status');
 const api = '/cockpit/app-password';
 let enabled = false;
 let busy = false;
+let setupRequired = false;
+
+// Capture the Hello desktop SID before UAC can switch to another administrator.
+async function configureWorker() {
+    const command = String.raw`
+        $ErrorActionPreference = "Stop"
+        $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        $script = Join-Path ([Environment]::GetFolderPath("ProgramFiles")) "Cockpit\configure-app-password.ps1"
+        $arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""$script"" -User $sid"
+        $process = Start-Process -FilePath "$PSHOME\powershell.exe" -Verb RunAs -WindowStyle Hidden -ArgumentList $arguments -PassThru -Wait
+        exit $process.ExitCode
+    `;
+    await window.cockpit.spawn(['powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command]);
+}
 
 document.querySelectorAll('[data-text]').forEach(node => { node.textContent = t(node.textContent); });
 document.title = t(document.title);
@@ -53,6 +67,11 @@ async function change(method) {
     create.disabled = revoke.disabled = true;
     clearSecret();
     try {
+        if (setupRequired && method === 'POST') {
+            showStatus('loading', 'Loading…');
+            await configureWorker();
+            setupRequired = false;
+        }
         const response = await request(api, method);
         if (!response.ok) throw new Error();
         if (method === 'POST') {
@@ -83,7 +102,10 @@ async function load() {
         if (response.ok) {
             const result = await response.json();
             account.textContent = result.user;
+            setupRequired = result.setupRequired === true;
             update(result.enabled);
+            if (setupRequired)
+                showStatus('inactive', 'Creating your first application password requires administrator approval to set up background access.');
         } else {
             create.disabled = revoke.disabled = true;
             showStatus('error', response.status === 404

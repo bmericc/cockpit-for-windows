@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 
 internal sealed class AppPasswords(string root)
@@ -58,7 +59,19 @@ internal sealed class AppPasswords(string root)
             return Results.Unauthorized();
         var account = Find(session.WindowsSid);
         if (account is null)
+        {
+            if (statusOnly && session.Hello is not null && session.WindowsSid is { } sid &&
+                IsAccountSid(sid) && File.Exists(Path.Combine(AppContext.BaseDirectory, "configure-app-password.ps1")))
+            {
+                try
+                {
+                    var user = new SecurityIdentifier(sid).Translate(typeof(NTAccount)).Value;
+                    return Results.Json(new { user, enabled = false, setupRequired = true });
+                }
+                catch (IdentityNotMappedException) { }
+            }
             return Results.NotFound();
+        }
 
         if (statusOnly)
             return Results.Json(new { user = account.User, enabled = account.Enabled });

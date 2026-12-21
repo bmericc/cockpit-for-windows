@@ -74,7 +74,6 @@ if (!(Test-Path -LiteralPath $keyPath)) {
     try { $rng.GetBytes($key) } finally { $rng.Dispose() }
     [IO.File]::WriteAllText($keyPath, [BitConverter]::ToString($key).Replace('-', ''))
 }
-[IO.File]::WriteAllText((Join-Path $directory 'account.txt'), $qualified)
 
 $principal = New-ScheduledTaskPrincipal -UserId $qualified -LogonType S4U -RunLevel Limited
 $action = New-ScheduledTaskAction -Execute $gateway -Argument "--app-password-worker $($sid.Value)" -WorkingDirectory $install
@@ -83,3 +82,5 @@ $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) 
 $trigger = New-ScheduledTaskTrigger -AtStartup
 Register-ScheduledTask -TaskName $task -Principal $principal -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName $task
+# Publish a new account only after Task Scheduler accepts the worker.
+[IO.File]::WriteAllText((Join-Path $directory 'account.txt'), $qualified)

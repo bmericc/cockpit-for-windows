@@ -2,6 +2,10 @@
 
 **Microsoft Store** — Submission 1 is in certification for x64 package `1.0.0.0` with Cockpit `0.1.2`. The [isolated service test](https://github.com/bmericc/cockpit-for-windows/actions/runs/49999178186) at `5448ba534` passed. The `runFullTrust` and `packagedServices` justifications and the [public privacy policy URL](https://github.com/bmericc/cockpit-for-windows/blob/main/docs/privacy.md) are on file. Next, check the [Partner Center status](https://partner.microsoft.com/en-us/dashboard/products/9PJCMG62K809/overview) for the certification decision. Publishing is on hold until the owner selects Publish now. See the [Store submission record](progress.md#2026-12-17--microsoft-store-msix-draft).
 
+## Pending MSI check after ca54bf219
+
+On a clean Windows 11 MSI installation, sign in via Hello with a Microsoft-linked local account. Cancel first-use elevation, retry, then verify the S4U task and MCP identity after desktop logout. Live elevation and remote reproduction remain unverified.
+
 ## Current Windows installations
 
 Both Windows 10 Pro and Windows 11 Pro now run the public v0.1.4 MSI (`108c0db2d`). The service and S4U task are running on each host. All ten live MCP checks passed. Neither host showed a remaining Hello process or established local connection after sign-out. See [release verification](progress.md#2026-12-21--windows-10-and-11-release-verification) for the installation paths and log windows.

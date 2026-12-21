@@ -320,3 +320,7 @@ Both x64 Pro hosts installed the [public v0.1.4 MSI](https://github.com/bmericc/
 Times are local (UTC+03:00). Each MCP call ran `whoami` through Cockpit, returned the expected account and exited with code 0. The Windows Application logs were checked from service startup on Windows 10 and from 07:28 on Windows 11 through the end of the test. Both hosts had the `Cockpit.Windows.Ws` event source. The earlier intermittent 401 did not recur in this sample. Its cause remains unconfirmed.
 
 After the maintainer reported signing out, only the service and the scheduled S4U worker remained on each host. The two older Windows 10 Hello processes were also gone. This snapshot establishes the final process and connection state. It cannot establish the precise exit time or confirm the browser redirect. Earlier live PIN checks used development builds. Repeat interactive sign-in, refresh, Session menu placement and logout on the public MSI to verify the browser flow.
+
+## 2026-12-21 · First application password from Hello
+
+Working tree after ca54bf219 enables first-use MSI setup from the verified Hello desktop. The gateway still checks the configured SID before issuance. The gateway build, simulated UI cancellation and retry, locale and Hello polling checks passed. PowerShell parsing and argument quoting were checked without elevation. No live task, service, authenticated browser or remote host changes.
