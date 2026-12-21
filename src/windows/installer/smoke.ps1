@@ -3,7 +3,7 @@
 #Requires -RunAsAdministrator
 param(
     [Parameter(Mandatory)][string]$Msi,
-    [ValidateSet('All', 'Clean', 'Upgrade')][string]$Phase = 'All'
+    [ValidateSet('All', 'Clean', 'Upgrade', 'Baseline', 'Apply', 'VerifyLan')][string]$Phase = 'All'
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
@@ -11,8 +11,9 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 }
 $msiPath = (Resolve-Path -LiteralPath $Msi).Path
 $dir = Join-Path $env:ProgramFiles 'Cockpit'
-if ((Test-Path $dir) -or (Get-Service Cockpit -ErrorAction SilentlyContinue) -or
-    (Get-NetTCPConnection -State Listen -LocalPort 9090 -ErrorAction SilentlyContinue)) {
+if ($Phase -notin 'Apply','VerifyLan' -and ((Test-Path $dir) -or
+    (Get-Service Cockpit -ErrorAction SilentlyContinue) -or
+    (Get-NetTCPConnection -State Listen -LocalPort 9090 -ErrorAction SilentlyContinue))) {
     throw 'Expected an unused installation directory, service name and port.'
 }
 function Invoke-CockpitMsi([string] $mode, [string] $package = $msiPath, [string] $options = '') {
@@ -22,17 +23,18 @@ function Invoke-CockpitMsi([string] $mode, [string] $package = $msiPath, [string
         -ArgumentList "/$mode `"$package`" /qn /norestart /l*v! `"$log`" $options"
     $done = $process.WaitForExit(120000)
     if (!$done -or $process.ExitCode -ne 0) {
-        Get-Content $log | Select-String '^Action (start|ended)|Return value 3|Error [0-9]+' | Select-Object -Last 12
-        if (!$done) { throw "MSI /$mode exceeded two minutes" }
+        if (!$done) { $process.Kill($true) }
+        Get-Content $log -Tail 300 -ErrorAction SilentlyContinue | Select-String '^Action (start|ended)|Return value 3|Error [0-9]+' | Select-Object -Last 12
+        if (!$done) { throw [TimeoutException]::new("MSI /$mode exceeded two minutes") }
     }
     if ($process.ExitCode -ne 0) { throw "msiexec /$mode returned $($process.ExitCode)" }
 }
 function Test-CockpitService([switch]$Lan) {
     Write-Host "Checking service (LAN=$Lan)"
-    $service = Get-CimInstance Win32_Service -Filter "Name='Cockpit'"
+    $service = Get-CimInstance Win32_Service -Filter "Name='Cockpit'" -OperationTimeoutSec 15
     if ($service.StartMode -ne 'Auto' -or $service.StartName -ne 'NT AUTHORITY\LocalService' -or
         $service.PathName.Trim('"') -ne "$dir\Cockpit.Windows.Ws.exe") { throw 'Unexpected service configuration' }
-    $page = Invoke-WebRequest https://localhost:9090/ -SkipCertificateCheck -TimeoutSec 5 `
+    $page = Invoke-WebRequest https://localhost:9090/ -NoProxy -SkipCertificateCheck -TimeoutSec 5 -OperationTimeoutSeconds 10 `
         -MaximumRetryCount 10 -RetryIntervalSec 2
     if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'id="login-form"') { throw 'Login unavailable' }
     $listeners = Get-NetTCPConnection -LocalPort 9090 -State Listen
@@ -43,9 +45,10 @@ function Test-CockpitService([switch]$Lan) {
             throw 'Unexpected listener on port 9090'
         }
     }
-    $tcp = [Net.Sockets.TcpClient]::new('localhost', 9090)
+    $tcp = [Net.Sockets.TcpClient]::new()
     $tcp.ReceiveTimeout = 10000
     try {
+        $null = $tcp.ConnectAsync('localhost', 9090).WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult()
         $tls = [Net.Security.SslStream]::new($tcp.GetStream(), $false, { $true })
         $tls.AuthenticateAsClient('localhost')
         if ($Lan) {
@@ -58,7 +61,7 @@ function Test-CockpitService([switch]$Lan) {
                     throw 'Unexpected address or missing SAN'
                 }
                 $url = "https://${ip}:9090/"
-                $response = Invoke-WebRequest "http://${ip}:9090/" -NoProxy -SkipCertificateCheck -TimeoutSec 10
+                $response = Invoke-WebRequest "http://${ip}:9090/" -NoProxy -SkipCertificateCheck -TimeoutSec 10 -OperationTimeoutSeconds 10
                 if ($response.BaseResponse.RequestMessage.RequestUri.AbsoluteUri -ne $url -or
                     $response.Content -notmatch 'id="login-form"') { throw 'LAN redirect or login failed' }
             }
@@ -71,7 +74,7 @@ function Test-CockpitService([switch]$Lan) {
 }
 $ruleName = 'Cockpit for Windows (local subnet)'
 $fingerprint = Join-Path $env:RUNNER_TEMP 'cockpit-clean-cert.txt'
-if ($Phase -ne 'Upgrade') {
+if ($Phase -in 'All','Clean') {
     Invoke-CockpitMsi i
     try {
         $first = Test-CockpitService
@@ -107,17 +110,27 @@ if ($Phase -eq 'All') {
 if ((Get-FileHash $old).Hash -ne 'cbea1ca4dde887b65f773133d996ad218ce9a04691331946e01a4b1a47368cc2') {
     throw 'Unexpected v0.1.0 installer checksum'
 }
-Invoke-CockpitMsi i $old
-try {
-    Test-CockpitService | Out-Null
-    Invoke-CockpitMsi i $msiPath 'COCKPITLAN=1'
-} catch {
-    Invoke-CockpitMsi x $old
-    throw
+if ($Phase -notin 'Apply','VerifyLan') {
+    Invoke-CockpitMsi i $old
+}
+if ($Phase -ne 'VerifyLan') {
+    try {
+        Test-CockpitService | Out-Null
+        if ($Phase -eq 'Baseline') { return }
+        Invoke-CockpitMsi i $msiPath 'COCKPITLAN=1'
+        if ($Phase -eq 'Apply') { return }
+    } catch [TimeoutException] {
+        # Do not queue another installer behind a timed-out transaction.
+        throw
+    } catch {
+        Invoke-CockpitMsi x $old
+        throw
+    }
 }
 try {
     $lanCert = Test-CockpitService -Lan
     if ($lanCert -eq $first) { throw 'LAN certificate was not issued' }
+    Write-Host 'Checking LAN firewall scope'
     $rule = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction Stop
     $ports = $rule | Get-NetFirewallPortFilter
     $app = $rule | Get-NetFirewallApplicationFilter
