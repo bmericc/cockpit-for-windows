@@ -1,0 +1,25 @@
+name: Retire superseded v0.1.8 release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retire-018.yml']
+permissions:
+  contents: write
+jobs:
+  retire:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify replacement and remove only release 491486316
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/commits/v0.1.5 --jq .sha)" = 12f988dc645365d9e3625c4f16d065901287e93c
+          test "$(gh api repos/$GH_REPO/commits/v0.1.8 --jq .sha)" = 9a5c1e78ff83765a211c4869158af255716dcc4a
+          test "$(gh api repos/$GH_REPO/releases/tags/v0.1.8 --jq .id)" = 491486316
+          gh release download v0.1.5 -p 'Cockpit-0.1.5-win-x64.msi*'
+          sha256sum -c Cockpit-0.1.5-win-x64.msi.sha256
+          gh api -X DELETE repos/$GH_REPO/releases/491486316
+          gh release edit v0.1.5 --latest
+
