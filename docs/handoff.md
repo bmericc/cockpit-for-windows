@@ -2,9 +2,11 @@
 
 **Microsoft Store** — Submission 1 is in certification for x64 package `1.0.0.0` with Cockpit `0.1.2`. The [isolated service test](https://github.com/bmericc/cockpit-for-windows/actions/runs/49999178186) at `5448ba534` passed. The `runFullTrust` and `packagedServices` justifications and the [public privacy policy URL](https://github.com/bmericc/cockpit-for-windows/blob/main/docs/privacy.md) are on file. Next, check the [Partner Center status](https://partner.microsoft.com/en-us/dashboard/products/9PJCMG62K809/overview) for the certification decision. Publishing is on hold until the owner selects Publish now. See the [Store submission record](progress.md#2026-12-17--microsoft-store-msix-draft).
 
-## [v0.1.8 published](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.8) at 9a5c1e78f
+## [v0.1.5 published](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.5) at 12f988dc6
 
-The downloaded MSI passed SHA-256 and version checks. On a clean Windows 11 v0.1.8 installation, sign in via Hello with a Microsoft-linked local account. Cancel first-use elevation, retry, then verify the S4U task and MCP identity after desktop logout. Live elevation and remote reproduction remain unverified.
+The downloaded MSI passed SHA-256 and version checks. On a clean Windows 11 v0.1.5 installation, sign in via Hello with a Microsoft-linked local account. Cancel first-use elevation, retry, then verify the S4U task and MCP identity after desktop logout. Live elevation and remote reproduction remain unverified.
+
+The superseded v0.1.8 release and tag were removed. Use build.ps1 without arguments for local tests. Development builds stay private and keep the baseline MSI version. See [build instructions](windows-installer.md#build-and-distribute).
 
 ## Current Windows installations
 

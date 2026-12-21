@@ -332,3 +332,7 @@ Working tree after ca54bf219 enables first-use MSI setup from the verified Hello
 ## 2026-12-21 · Independent development MSI labels
 
 Based on 12f988dc6, a local development build produced 0.1.5-dev.20261221173340.g12f988dc6 in the dashboard resource and filename. The MSI database reported ProductVersion 0.1.5 and Upgrade attributes 513 for WIX_UPGRADE_DETECTED, including equal versions. An untagged v0.1.6 build request was rejected. No local install. Branch builds test the label and baseline without publishing assets.
+
+## 2026-12-21 · Public sequence restored to v0.1.5
+
+[Release checks](https://github.com/bmericc/cockpit-for-windows/actions/runs/50859006503) passed at 12f988dc6. The downloaded MSI reports 0.1.5 and matches SHA-256 7989a70cd34c521d06090ebc41078379ac16190ee2a86ff9a364c3ac5e728a4c. After verification, the superseded v0.1.8 release and tag were removed. GitHub reports v0.1.5 as latest. Existing v0.1.8 installations still have a higher numeric version.
