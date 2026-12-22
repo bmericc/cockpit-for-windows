@@ -11,7 +11,7 @@
   <a href="https://github.com/sponsors/bmericc"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-ea4aaa?logo=githubsponsors" alt="Sponsor"></a>
 </p>
 
-**English** · [Türkçe](README.tr.md)
+**English** · [Türkçe](BENIOKU.md)
 
 Manage a Windows machine from your browser. Check CPU and memory usage, inspect system events, manage services and run PowerShell commands under your Windows account.
 
