@@ -9,6 +9,23 @@ const root = path.join(__dirname, '../../src/windows/ws/wwwroot');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const panel = read('cockpit/system/windows.js');
 const locale = read('static/windows-i18n.js');
+for (const selected of Object.keys(JSON.parse(read('cockpit/shell/manifest.json')).locales)) {
+    const labels = ['User name', 'Password', 'Log in'].map(textContent => ({textContent}));
+    const document = {
+        cookie: 'CockpitLang=' + selected, documentElement: {}, title: 'Windows',
+        addEventListener(event, handler) { handler(); },
+        querySelectorAll() { return labels; },
+        querySelector() { return null; },
+    };
+    const window = {};
+    vm.runInNewContext(locale, {window, document});
+    if (selected !== 'en-us') {
+        assert.equal(document.documentElement.lang, selected);
+        assert.notEqual(labels[2].textContent, 'Log in', selected);
+        assert.notEqual(window.windowsText('Sign in with Windows Hello'), 'Sign in with Windows Hello', selected);
+        assert.equal(document.documentElement.dir, ['ar-eg','he-il'].includes(selected) ? 'rtl' : 'ltr');
+    }
+}
 for (const [id, en, tr] of [['overview', 'Overview', 'Genel bakış'],
                             ['storage', 'Storage', 'Depolama'], ['networking', 'Networking', 'Ağ'],
                             ['services', 'Services', 'Hizmetler'], ['logs', 'Logs', 'Günlükler']]) {

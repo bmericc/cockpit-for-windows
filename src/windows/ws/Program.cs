@@ -282,6 +282,39 @@ app.Use(async (context, next) =>
 // explicitly here, after the rewrite, makes routing match the final path
 // instead.
 app.UseRouting();
+var cockpitRoot = Path.Combine(app.Environment.WebRootPath, "cockpit");
+var manifests = new Dictionary<string, JsonElement>();
+foreach (var dir in Directory.EnumerateDirectories(cockpitRoot))
+{
+    var manifestPath = Path.Combine(dir, "manifest.json");
+    if (File.Exists(manifestPath))
+        manifests[Path.GetFileName(dir)] = JsonDocument.Parse(File.ReadAllText(manifestPath)).RootElement;
+}
+// A service runs as LocalService. Its profile is not the desktop user's profile.
+var displayLanguage = serviceMode ? System.Globalization.CultureInfo.InstalledUICulture
+                                  : System.Globalization.CultureInfo.CurrentUICulture;
+var locales = manifests["shell"].GetProperty("locales").EnumerateObject().Select(p => p.Name).ToArray();
+var language = displayLanguage.TwoLetterISOLanguageName;
+var defaultLocale = locales.FirstOrDefault(l => l.Equals(displayLanguage.Name, StringComparison.OrdinalIgnoreCase))
+    ?? (language == "zh" && displayLanguage.Parent.Name == "zh-Hant" ? "zh-tw" : null)
+    ?? locales.FirstOrDefault(l => l.StartsWith(language + "-", StringComparison.OrdinalIgnoreCase))
+    ?? "en-us";
+
+app.Use(async (context, next) =>
+{
+    if (HttpMethods.IsGet(context.Request.Method) &&
+        !context.Request.Cookies.ContainsKey("CockpitLang"))
+    {
+        context.Response.OnStarting(() =>
+        {
+            if (context.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
+                context.Response.Cookies.Append("CockpitLang", defaultLocale,
+                    new CookieOptions { Path = "/", Secure = true, SameSite = SameSiteMode.Lax });
+            return Task.CompletedTask;
+        });
+    }
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
@@ -354,14 +387,6 @@ if (appPasswords is not null)
 // any page one of them reaches through a backend this slice doesn't have
 // (systemd units, networking, users, ...) has nothing real to show, which is
 // deliberate, not a bug to fix here.
-var cockpitRoot = Path.Combine(app.Environment.WebRootPath, "cockpit");
-var manifests = new Dictionary<string, JsonElement>();
-foreach (var dir in Directory.EnumerateDirectories(cockpitRoot))
-{
-    var manifestPath = Path.Combine(dir, "manifest.json");
-    if (File.Exists(manifestPath))
-        manifests[Path.GetFileName(dir)] = JsonDocument.Parse(File.ReadAllText(manifestPath)).RootElement;
-}
 var manifestsJson = JsonSerializer.Serialize(manifests);
 app.MapGet("/cockpit/manifests.json", () => Results.Text(manifestsJson, "application/json"));
 var manifestsJs = $$"""
@@ -394,7 +419,7 @@ app.MapGet("/cockpit/{package}/po.js", IResult (HttpContext context, string pack
 {
     context.Response.Headers.CacheControl = "private, no-store";
     context.Response.Headers.Vary = "Cookie";
-    var locale = context.Request.Cookies["CockpitLang"]?.Replace('_', '-') ?? "en";
+    var locale = context.Request.Cookies["CockpitLang"]?.Replace('_', '-') ?? defaultLocale;
     if (catalogs.TryGetValue($"{package}/{locale}", out var file) ||
         catalogs.TryGetValue($"{package}/{locale.Split('-', 2)[0]}", out file))
         return Results.File(file, "text/javascript; charset=utf-8");

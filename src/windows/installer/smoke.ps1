@@ -78,6 +78,21 @@ if ($Phase -in 'All','Clean') {
     Invoke-CockpitMsi i
     try {
         $first = Test-CockpitService
+        $login = Invoke-WebRequest https://localhost:9090/ -NoProxy -SkipCertificateCheck -TimeoutSec 10
+        $language = [cultureinfo]::InstalledUICulture.Name.ToLowerInvariant()
+        $supported = (Get-Content "$dir\wwwroot\cockpit\shell\manifest.json" -Raw | ConvertFrom-Json).locales.PSObject.Properties.Name
+        if ($language -in $supported -and ($login.Headers['Set-Cookie'] -join ';') -notmatch "CockpitLang=$language;") {
+            throw 'Missing Windows default language'
+        }
+        $manual = Invoke-WebRequest https://localhost:9090/ -NoProxy -SkipCertificateCheck -TimeoutSec 10 -Headers @{Cookie='CockpitLang=tr-tr'}
+        if (($manual.Headers['Set-Cookie'] -join ';') -match 'CockpitLang=') { throw 'Language preference overwritten' }
+        $updater = Join-Path $dir 'update-cockpit.ps1'
+        & $updater -EnableFor $env:USERNAME
+        try {
+            if ((& $updater -Status).State -ne 'Ready') { throw 'Update task not ready' }
+        } finally {
+            & $updater -Disable
+        }
         if (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue) { throw 'LAN enabled by default' }
         Write-Host 'Restarting Cockpit'
         Restart-Service -Name Cockpit

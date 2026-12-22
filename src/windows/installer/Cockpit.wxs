@@ -78,6 +78,7 @@
       <Files Directory="INSTALLFOLDER" Include="$(var.Repo)\AUTHORS" />
       <Files Directory="INSTALLFOLDER" Include="$(var.Payload)\Cockpit.Windows.Ws.staticwebassets.endpoints.json" />
       <Files Directory="INSTALLFOLDER" Include="$(var.Repo)\src\windows\installer\configure-app-password.ps1" />
+      <Files Directory="INSTALLFOLDER" Include="$(var.Repo)\src\windows\installer\update-cockpit.ps1" />
     </Feature>
   </Package>
 </Wix>
