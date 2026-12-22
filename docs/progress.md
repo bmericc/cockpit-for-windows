@@ -350,3 +350,11 @@ Both machines upgraded from 0.1.4 to the published 0.1.5 MSI after SHA-256 verif
 Revision 862509880 adds a Windows language default and opt-in update script for future MSI builds. Local gateway build, login fixtures, Session menu, dashboard and application password tests passed. Windows PowerShell reported 0.1.5 installed and current. A read-only check matched the GitHub release asset digest to the downloaded MSI and rejected six invalid release metadata cases. A future live upgrade initiated by a limited account remains untested.
 
 [Hosted MSI checks](https://github.com/bmericc/cockpit-for-windows/actions/runs/51006888332) passed for first-use language selection, existing cookie preservation, task registration, ready state and removal, clean install, restart, baseline upgrade, LAN and uninstall. No development release was published.
+
+## 2026-12-22 · v0.1.6 release and live upgrades
+
+[Tagged workflow](https://github.com/bmericc/cockpit-for-windows/actions/runs/51033123167) passed installer and publication jobs at c272a39fe. [Release](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.6) MSI ProductVersion 0.1.6 matched the GitHub asset digest and SHA-256 file (0341d4e1436d9c7dcd2a80c98d87a9fa0465af718ce6329163f8a3dd4dd2295f).
+
+Both Windows 10 and 11 upgraded in place from v0.1.5 with LAN enabled and MSI exit 0. Executable hashes matched. Services were automatic and running and the S4U workers remained active. Both login forms returned over HTTPS, HTTP redirected with 308 and every bound LAN address returned 0.1.6. Default language was tr-tr, the explicit English cookie was preserved and both base1 catalogs matched. The installed updater reported 0.1.6 current on both hosts. The optional task remained unconfigured. Windows 11 passed IPv4 and IPv6 redirect checks.
+
+Five independent MCP identity calls per host passed over Cockpit. Both Application event sources were registered. No Cockpit warnings or errors appeared from 13:28 to 13:30 local time (UTC+03:00). Both local TLS roots were untrusted. Anonymous HTTPS diagnostics skipped certificate validation and no trust settings changed. Remote headless browser launch was blocked. Locale and login fixtures passed. Interactive Hello and a task-driven upgrade were not tested.

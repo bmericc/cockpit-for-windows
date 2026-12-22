@@ -2,11 +2,11 @@
 
 **Microsoft Store** — Submission 1 is in certification for x64 package `1.0.0.0` with Cockpit `0.1.2`. The [isolated service test](https://github.com/bmericc/cockpit-for-windows/actions/runs/49999178186) at `5448ba534` passed. The `runFullTrust` and `packagedServices` justifications and the [public privacy policy URL](https://github.com/bmericc/cockpit-for-windows/blob/main/docs/privacy.md) are on file. Next, check the [Partner Center status](https://partner.microsoft.com/en-us/dashboard/products/9PJCMG62K809/overview) for the certification decision. Publishing is on hold until the owner selects Publish now. See the [Store submission record](progress.md#2026-12-17--microsoft-store-msix-draft).
 
-## [v0.1.5 published](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.5) at 12f988dc6
+## [v0.1.6 published](https://github.com/bmericc/cockpit-for-windows/releases/tag/v0.1.6) at c272a39fe
 
-The downloaded MSI passed SHA-256 and version checks. On a clean Windows 11 v0.1.5 installation, sign in via Hello with a Microsoft-linked local account. Cancel first-use elevation, retry, then verify the S4U task and MCP identity after desktop logout. Live elevation and remote reproduction remain unverified.
+The public MSI passed the hosted checks and both in-place upgrades. See [live results](progress.md#2026-12-22--v016-release-and-live-upgrades). The next browser check is a fresh profile with a trusted service certificate, Turkish login rendering, Hello sign-in and logout. The opt-in updater still needs an authorized limited account test against a newer stable release on a disposable host.
 
-The superseded v0.1.8 release and tag were removed. Use build.ps1 without arguments for local tests. Development builds stay private and keep the baseline MSI version. See [build instructions](windows-installer.md#build-and-distribute).
+Use build.ps1 without arguments for local tests. Development builds stay private and keep the baseline MSI version. See [build instructions](windows-installer.md#build-and-distribute).
 
 ## Hosted upgrade checks
 
@@ -14,7 +14,7 @@ The original development installer run timed out without a step log. Its unchang
 
 ## Current Windows installations
 
-Both hosts upgraded in place from v0.1.4 to public v0.1.5 (`12f988dc6`). Both services and both existing MCP connections passed live checks. No new task was enabled. The Windows language default and optional update task are in source from `862509880` onward. The next live checks are first launch in a fresh browser profile and an authorized task run across a newer stable release on a disposable host.
+Both Windows 10 Pro and Windows 11 Pro upgraded from public v0.1.5 to v0.1.6. LAN and existing application passwords remain in use. The release update task is not enabled on either host.
 
 **Next check** — On each host, sign in with Hello, refresh the page, confirm **Session → Application password** appears only in the Session menu, then sign out and verify the return to login. If a 401 recurs, correlate the gateway time with `Cockpit.Windows.Ws` Application events. The previous cause is still unknown.
 
