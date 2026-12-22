@@ -340,3 +340,13 @@ Based on 12f988dc6, a local development build produced 0.1.5-dev.20261221173340.
 ## 2026-12-21 · Hosted development upgrade recovery
 
 The first attempt at 15fe41a4e stopped reporting during the combined upgrade step. GitHub reported the job timeout and the job log was unavailable. The [unchanged retry](https://github.com/bmericc/cockpit-for-windows/actions/runs/50859689857/attempts/2) passed, so the original blocking call remains unknown. The [split phases](https://github.com/bmericc/cockpit-for-windows/actions/runs/50888983632) and [final run at a127a7210](https://github.com/bmericc/cockpit-for-windows/actions/runs/50889555926) passed. The latter logged v0.1.0 installation, development upgrade with LAN enabled, LAN service and firewall checks and removal. Development upload was skipped. No local service changes or authenticated browser checks.
+
+## 2026-12-22 · Windows 10 and 11 in-place upgrade
+
+Both machines upgraded from 0.1.4 to the published 0.1.5 MSI after SHA-256 verification. Windows Installer exited 0 on each host. With LAN enabled, existing MCP credentials executed read-only checks over Cockpit on each machine. Both services were running, executable versions included 12f988dc6 and the static file and HTTPS endpoint reported 0.1.5. No application password rotation, interactive browser login or new scheduled task was part of this upgrade.
+
+## 2026-12-22 · Language defaults and delegated updates
+
+Revision 862509880 adds a Windows language default and opt-in update script for future MSI builds. Local gateway build, login fixtures, Session menu, dashboard and application password tests passed. Windows PowerShell reported 0.1.5 installed and current. A read-only check matched the GitHub release asset digest to the downloaded MSI and rejected six invalid release metadata cases. A future live upgrade initiated by a limited account remains untested.
+
+[Hosted MSI checks](https://github.com/bmericc/cockpit-for-windows/actions/runs/51006888332) passed for first-use language selection, existing cookie preservation, task registration, ready state and removal, clean install, restart, baseline upgrade, LAN and uninstall. No development release was published.

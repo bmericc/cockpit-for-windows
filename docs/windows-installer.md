@@ -40,6 +40,25 @@ For an official build, check out the published tag and pass it explicitly, for e
 
 The script uses an isolated publish directory and a dedicated locked dependency graph for the single-file runtime. It restores WiX 5.0.2 into the build directory. Outputs are in `artifacts/`. The [smoke test](../src/windows/installer/smoke.ps1) runs only on disposable GitHub-hosted runners. It checks installation, service identity, HTTPS login form, certificate reuse across restart, redirects and removal. It does not submit credentials.
 
+## Remote release updates (after v0.1.5)
+
+Install a build containing `update-cockpit.ps1` using the normal MSI upgrade first. The update task is opt-in. An administrator can grant one local account permission to start it from an elevated PowerShell window on the host. Replace `local-user` with the account that runs the cockpit-ws commands.
+
+```powershell
+$updater = "$env:ProgramFiles\Cockpit\update-cockpit.ps1"
+& $updater -EnableFor 'local-user'
+```
+
+From a PowerShell session over cockpit-ws, run the installed script with no arguments to compare versions. Use `-Start` to request the update, then reconnect after the service restarts and use `-Status` to check the last task result. Verify the installed version again. A successful start only confirms that Windows accepted the request.
+
+```powershell
+$updater = "$env:ProgramFiles\Cockpit\update-cockpit.ps1"
+& $updater
+& $updater -Start
+```
+
+The on-demand SYSTEM task selects only a newer stable x64 MSI from this repository's latest GitHub release. It checks the repository asset URL and GitHub SHA-256 digest, preserves LAN mode and requests no reboot. This trusts the GitHub publication channel. The digest does not establish a publisher signature. The task accepts no caller-supplied package or command. Run the script with `-Disable` as administrator before uninstalling or changing the authorized account.
+
 ## Microsoft Store MSIX
 
 The Store build uses the reserved Partner Center identity and targets x64 Windows 10 version 2004 or later. It requires the `packagedServices` capability to install `Cockpit` as an automatic service under `LocalService`. The Start menu entry opens `https://localhost:9090/` in the default browser. The Store gateway binds to loopback. Use a clean Windows VM for testing because the MSI uses the same service name and port.

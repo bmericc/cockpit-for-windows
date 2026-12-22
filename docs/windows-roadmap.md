@@ -98,3 +98,5 @@ The [Microsoft Store MSIX submission](progress.md#2026-12-17--microsoft-store-ms
 Verify first-use S4U setup from the local MSI Hello session, including canceled elevation and retry on Windows 11.
 
 Keep development MSI builds on the last release baseline. Verify repeated development installs and the next official patch upgrade on a disposable runner.
+
+After v0.1.5, verify the opt-in updater with an authorized limited account and a separate unauthorized account. Check reconnection after service replacement, LAN retention and first-run Windows language selection.

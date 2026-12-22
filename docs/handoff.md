@@ -1,4 +1,4 @@
-# Windows handoff · 2026-12-21
+# Windows handoff · 2026-12-22
 
 **Microsoft Store** — Submission 1 is in certification for x64 package `1.0.0.0` with Cockpit `0.1.2`. The [isolated service test](https://github.com/bmericc/cockpit-for-windows/actions/runs/49999178186) at `5448ba534` passed. The `runFullTrust` and `packagedServices` justifications and the [public privacy policy URL](https://github.com/bmericc/cockpit-for-windows/blob/main/docs/privacy.md) are on file. Next, check the [Partner Center status](https://partner.microsoft.com/en-us/dashboard/products/9PJCMG62K809/overview) for the certification decision. Publishing is on hold until the owner selects Publish now. See the [Store submission record](progress.md#2026-12-17--microsoft-store-msix-draft).
 
@@ -14,7 +14,7 @@ The original development installer run timed out without a step log. Its unchang
 
 ## Current Windows installations
 
-Both Windows 10 Pro and Windows 11 Pro now run the public v0.1.4 MSI (`108c0db2d`). The service and S4U task are running on each host. All ten live MCP checks passed. Neither host showed a remaining Hello process or established local connection after sign-out. See [release verification](progress.md#2026-12-21--windows-10-and-11-release-verification) for the installation paths and log windows.
+Both hosts upgraded in place from v0.1.4 to public v0.1.5 (`12f988dc6`). Both services and both existing MCP connections passed live checks. No new task was enabled. The Windows language default and optional update task are in source from `862509880` onward. The next live checks are first launch in a fresh browser profile and an authorized task run across a newer stable release on a disposable host.
 
 **Next check** — On each host, sign in with Hello, refresh the page, confirm **Session → Application password** appears only in the Session menu, then sign out and verify the return to login. If a 401 recurs, correlate the gateway time with `Cockpit.Windows.Ws` Application events. The previous cause is still unknown.
 
